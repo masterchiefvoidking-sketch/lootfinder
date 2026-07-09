@@ -40,6 +40,21 @@ import {
 import { saveOpportunityFilter } from "@/lib/services/reports";
 import { runOpportunityAnalysis } from "@/lib/services/analyst";
 import {
+  submitRecommendationFeedback,
+  recordOutcome,
+  getExplanationForOpportunity,
+  recordInteraction,
+  exportLearningData,
+  importLearningData,
+  resetLearning,
+  resetPreferencesOnly,
+  pauseLearning,
+  setLearningEnabled,
+  createGoal,
+  deleteGoal,
+} from "@/lib/services/intelligence";
+import type { FeedbackRating, GoalType, OutcomeType } from "@/generated/prisma/client";
+import {
   toggleChecklistItem,
   addChecklistItem,
   deleteChecklistItem,
@@ -457,4 +472,85 @@ export async function rerunAnalysisAction(opportunityId: string) {
   const analysis = await runOpportunityAnalysis(opportunityId);
   revalidatePath(`/opportunities/${opportunityId}`);
   return { success: true, analysis };
+}
+
+export async function recordOpenedAction(opportunityId: string) {
+  await recordInteraction("OPENED", { opportunityId });
+  return { success: true };
+}
+
+export async function submitFeedbackAction(opportunityId: string, rating: string) {
+  const valid = ["VERY_HELPFUL", "HELPFUL", "NEUTRAL", "NOT_HELPFUL", "IRRELEVANT"];
+  if (!valid.includes(rating)) return { error: "Invalid rating" };
+  const result = await submitRecommendationFeedback(opportunityId, rating as FeedbackRating);
+  revalidatePath(`/opportunities/${opportunityId}`);
+  revalidatePath("/intelligence");
+  return { success: true, impactExplanation: result.impactExplanation };
+}
+
+export async function recordOutcomeAction(
+  opportunityId: string,
+  outcome: string,
+  data: { customLabel?: string; valueCaptured?: number; timeInvestedMinutes?: number; notes?: string } = {}
+) {
+  const valid = [
+    "APPLIED", "APPROVED", "DENIED", "EXPIRED", "MISSED_DEADLINE",
+    "WITHDRAWN", "COMPLETED", "REDEEMED", "PURCHASED", "IGNORED", "CUSTOM",
+  ];
+  if (!valid.includes(outcome)) return { error: "Invalid outcome" };
+  await recordOutcome(opportunityId, outcome as OutcomeType, data);
+  revalidatePath(`/opportunities/${opportunityId}`);
+  revalidatePath("/intelligence");
+  return { success: true };
+}
+
+export async function pauseLearningAction(paused: boolean) {
+  await pauseLearning(paused);
+  revalidatePath("/intelligence");
+  return { success: true };
+}
+
+export async function toggleLearningAction(enabled: boolean) {
+  await setLearningEnabled(enabled);
+  revalidatePath("/intelligence");
+  return { success: true };
+}
+
+export async function resetLearningAction() {
+  await resetLearning();
+  revalidatePath("/intelligence");
+  return { success: true };
+}
+
+export async function resetPreferencesAction() {
+  await resetPreferencesOnly();
+  revalidatePath("/intelligence");
+  return { success: true };
+}
+
+export async function exportLearningAction(includeHistory = false) {
+  return exportLearningData(includeHistory);
+}
+
+export async function importLearningAction(json: string) {
+  const result = await importLearningData(json);
+  revalidatePath("/intelligence");
+  return result;
+}
+
+export async function createGoalAction(goalType: string, title: string) {
+  const valid = [
+    "FIND_GRANT_MONTHLY", "REDUCE_PAPERWORK", "FOCUS_LOCAL",
+    "MIN_VALUE_THRESHOLD", "LIMIT_APPLICATIONS_WEEKLY", "INCREASE_SAVINGS", "CUSTOM",
+  ];
+  if (!valid.includes(goalType)) return { error: "Invalid goal type" };
+  await createGoal(goalType as GoalType, title);
+  revalidatePath("/intelligence");
+  return { success: true };
+}
+
+export async function deleteGoalAction(id: string) {
+  await deleteGoal(id);
+  revalidatePath("/intelligence");
+  return { success: true };
 }

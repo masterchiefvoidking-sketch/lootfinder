@@ -119,6 +119,52 @@ enum AnalystRecommendation {
   SKIP
 }
 
+enum InteractionType {
+  OPENED
+  IGNORED
+  SAVED
+  DISMISSED
+  APPLICATION_STARTED
+  APPLICATION_COMPLETED
+  WON
+  LOST
+  TIME_SPENT
+  CATEGORY_SELECTED
+  FEEDBACK_GIVEN
+}
+
+enum OutcomeType {
+  APPLIED
+  APPROVED
+  DENIED
+  EXPIRED
+  MISSED_DEADLINE
+  WITHDRAWN
+  COMPLETED
+  REDEEMED
+  PURCHASED
+  IGNORED
+  CUSTOM
+}
+
+enum FeedbackRating {
+  VERY_HELPFUL
+  HELPFUL
+  NEUTRAL
+  NOT_HELPFUL
+  IRRELEVANT
+}
+
+enum GoalType {
+  FIND_GRANT_MONTHLY
+  REDUCE_PAPERWORK
+  FOCUS_LOCAL
+  MIN_VALUE_THRESHOLD
+  LIMIT_APPLICATIONS_WEEKLY
+  INCREASE_SAVINGS
+  CUSTOM
+}
+
 enum AlertType {
   HIGH_SCORE
   DEADLINE_SOON
@@ -328,6 +374,9 @@ model Opportunity {
   tags                  OpportunityTag[]
   requiredDocuments     RequiredDocument[]
   analyses              OpportunityAnalysis[]
+  interactionEvents     InteractionEvent[]
+  outcomes              OpportunityOutcome[]
+  recommendationFeedback RecommendationFeedback[]
   estimatedTimeMinutes  Int                 @default(0)
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
@@ -582,4 +631,84 @@ model OpportunityAnalysis {
   createdAt       DateTime              @default(now())
 
   @@index([opportunityId, createdAt])
+}
+
+model IntelligenceSettings {
+  id                 String   @id @default("default")
+  learningEnabled    Boolean  @default(true)
+  learningPaused     Boolean  @default(false)
+  disabledSignals    String   @default("[]")
+  excludedCategories String   @default("[]")
+  excludedSourceIds  String   @default("[]")
+  updatedAt          DateTime @updatedAt
+}
+
+model LearnedPreferences {
+  id                        String              @id @default("default")
+  favoriteCategories        String              @default("{}")
+  favoriteSources           String              @default("{}")
+  preferredValueMin         Float               @default(0)
+  preferredValueMax         Float               @default(0)
+  preferredPaperworkLevel   EffortLevel?
+  preferredContractLevel    EffortLevel?
+  preferredGeographicArea   String              @default("")
+  preferredIndustries       String              @default("[]")
+  preferredFundingTypes     String              @default("[]")
+  preferredDealTypes        String              @default("[]")
+  preferredReminderFrequency ReminderRecurrence @default(WEEKLY)
+  preferredReviewTimes      String              @default("[]")
+  preferredEffortLevel      EffortLevel?
+  updatedAt                 DateTime            @updatedAt
+}
+
+model InteractionEvent {
+  id            String          @id @default(cuid())
+  opportunityId String?
+  opportunity   Opportunity?    @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  type          InteractionType
+  metadata      String          @default("{}")
+  createdAt     DateTime        @default(now())
+
+  @@index([type, createdAt])
+  @@index([opportunityId])
+}
+
+model OpportunityOutcome {
+  id                  String      @id @default(cuid())
+  opportunityId       String
+  opportunity         Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  outcome             OutcomeType
+  customLabel         String?
+  valueCaptured       Float?
+  timeInvestedMinutes Int?
+  notes               String      @default("")
+  createdAt           DateTime    @default(now())
+
+  @@index([opportunityId])
+  @@index([outcome])
+}
+
+model RecommendationFeedback {
+  id            String         @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity    @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  rating        FeedbackRating
+  explanation   String         @default("")
+  createdAt     DateTime       @default(now())
+
+  @@index([opportunityId])
+  @@index([rating])
+}
+
+model IntelligenceGoal {
+  id           String   @id @default(cuid())
+  goalType     GoalType
+  title        String
+  description  String   @default("")
+  targetValue  Float?
+  currentValue Float    @default(0)
+  period       String   @default("monthly")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 }

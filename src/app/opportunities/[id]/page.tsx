@@ -4,8 +4,12 @@ import { getOpportunityById, getOpportunityMatch } from "@/lib/services/opportun
 import { getActiveProfile } from "@/lib/services/profile";
 import { getRelatedOpportunities, estimateTimeMinutes } from "@/lib/services/command-center";
 import { getOrRunAnalysis } from "@/lib/services/analyst";
+import { getExplanationForOpportunity, recordInteraction } from "@/lib/services/intelligence";
 import { seedChecklistForOpportunity } from "@/lib/services/checklist";
 import { AnalystReport } from "@/components/analyst/analyst-report";
+import { IntelligenceExplanationCard } from "@/components/intelligence/explanation-card";
+import { RecommendationFeedbackPanel } from "@/components/intelligence/feedback-panel";
+import { OutcomeRecorder } from "@/components/intelligence/outcome-recorder";
 import { ScoreBreakdown } from "@/components/opportunities/score-breakdown";
 import { MatchBreakdown } from "@/components/opportunities/match-breakdown";
 import { RiskFlags } from "@/components/opportunities/risk-flags";
@@ -41,12 +45,15 @@ export default async function OpportunityDetailPage({
     if (refreshed) Object.assign(opportunity, refreshed);
   }
 
-  const [profileMatch, activeProfile, related, analysis] = await Promise.all([
+  const [profileMatch, activeProfile, related, analysis, intelligence] = await Promise.all([
     getOpportunityMatch(id),
     getActiveProfile(),
     getRelatedOpportunities(id, opportunity.category),
     getOrRunAnalysis(id),
+    getExplanationForOpportunity(id),
   ]);
+
+  await recordInteraction("OPENED", { opportunityId: id });
 
   const timeMins = estimateTimeMinutes(opportunity.effortLevel, opportunity.estimatedTimeMinutes);
   const score = opportunity.score?.totalScore ?? 0;
@@ -149,6 +156,15 @@ export default async function OpportunityDetailPage({
           </Card>
 
           <MissionChecklist opportunityId={id} items={opportunity.checklistItems} />
+          {intelligence && (
+            <IntelligenceExplanationCard
+              explanation={intelligence.explanation}
+              intelligenceScore={intelligence.intelligenceScore}
+              boost={intelligence.boost}
+            />
+          )}
+          <RecommendationFeedbackPanel opportunityId={id} />
+          <OutcomeRecorder opportunityId={id} />
           <AnalystReport opportunityId={id} analysis={analysis} />
           <NotesPanel opportunityId={id} notes={opportunity.notes} />
           <AttachmentsPanel opportunityId={id} attachments={opportunity.attachments} />

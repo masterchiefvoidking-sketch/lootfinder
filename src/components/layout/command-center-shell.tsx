@@ -18,6 +18,7 @@ import {
   Eye,
   GitCompare,
   ClipboardList,
+  Brain,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +34,7 @@ const sidebarLinks = [
   { href: "/archived", label: "Archived", icon: Archive },
   { href: "/calendar", label: "Calendar", icon: Calendar },
   { href: "/compare", label: "Compare", icon: GitCompare },
+  { href: "/intelligence", label: "Intelligence", icon: Brain },
   { href: "/reports", label: "Reports", icon: BarChart3 },
   { href: "/sources", label: "Sources", icon: Database },
   { href: "/profile", label: "Settings", icon: Settings },

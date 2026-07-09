@@ -262,6 +262,17 @@ async function main() {
   });
 
   console.log(`Seeded ${demoOpportunities.length} opportunities, ${createdSources.length} sources, 5 profiles, 1 saved search, 1 review draft.`);
+
+  await prisma.intelligenceSettings.upsert({
+    where: { id: "default" },
+    create: { id: "default" },
+    update: {},
+  });
+  await prisma.learnedPreferences.upsert({
+    where: { id: "default" },
+    create: { id: "default" },
+    update: {},
+  });
 }
 
 main()

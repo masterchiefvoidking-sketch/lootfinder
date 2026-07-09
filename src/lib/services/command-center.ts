@@ -5,6 +5,7 @@ import { EFFORT_TIME_MINUTES } from "@/lib/command-center/constants";
 import { getActiveProfileForMatching } from "./profile";
 import { calculateProfileMatch, opportunityToMatchingInput } from "@/lib/matching";
 import type { ProfileMatchResult } from "@/lib/matching";
+import { enrichWithIntelligence } from "./intelligence";
 
 const opportunityInclude = {
   score: true,
@@ -117,29 +118,35 @@ export async function searchOpportunities(filters: OpportunitySearchFilters = {}
     return { ...opp, profileMatch };
   });
 
-  const sorted = [...withMatch].sort((a, b) => {
-    const dir = filters.sortDir === "asc" ? 1 : -1;
-    switch (filters.sortBy) {
-      case "score":
-        return ((a.score?.totalScore ?? 0) - (b.score?.totalScore ?? 0)) * dir;
-      case "value":
-        return (a.estimatedValue - b.estimatedValue) * dir;
-      case "deadline": {
-        const ad = a.deadline?.getTime() ?? Infinity;
-        const bd = b.deadline?.getTime() ?? Infinity;
-        return (ad - bd) * dir;
+  let sorted = [...withMatch];
+  const useIntelligence = !filters.sortBy || filters.sortBy === "match";
+
+  if (useIntelligence) {
+    sorted = await enrichWithIntelligence(withMatch);
+  } else {
+    sorted.sort((a, b) => {
+      const dir = filters.sortDir === "asc" ? 1 : -1;
+      switch (filters.sortBy) {
+        case "score":
+          return ((a.score?.totalScore ?? 0) - (b.score?.totalScore ?? 0)) * dir;
+        case "value":
+          return (a.estimatedValue - b.estimatedValue) * dir;
+        case "deadline": {
+          const ad = a.deadline?.getTime() ?? Infinity;
+          const bd = b.deadline?.getTime() ?? Infinity;
+          return (ad - bd) * dir;
+        }
+        case "created":
+          return (a.createdAt.getTime() - b.createdAt.getTime()) * dir;
+        default: {
+          const ma = a.profileMatch?.matchScore ?? 0;
+          const mb = b.profileMatch?.matchScore ?? 0;
+          if (mb !== ma) return mb - ma;
+          return (b.score?.totalScore ?? 0) - (a.score?.totalScore ?? 0);
+        }
       }
-      case "created":
-        return (a.createdAt.getTime() - b.createdAt.getTime()) * dir;
-      case "match":
-      default: {
-        const ma = a.profileMatch?.matchScore ?? 0;
-        const mb = b.profileMatch?.matchScore ?? 0;
-        if (mb !== ma) return mb - ma;
-        return (b.score?.totalScore ?? 0) - (a.score?.totalScore ?? 0);
-      }
-    }
-  });
+    });
+  }
 
   return {
     items: sorted,

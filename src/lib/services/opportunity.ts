@@ -13,6 +13,7 @@ import type { PipelineStage } from "@/generated/prisma/client";
 import { EFFORT_TIME_MINUTES } from "@/lib/command-center/constants";
 import { recordTimelineEvent } from "@/lib/services/timeline";
 import { seedChecklistForOpportunity } from "@/lib/services/checklist";
+import { recordInteraction } from "@/lib/services/intelligence";
 
 async function getProfileForScoring() {
   return getActiveProfileForMatching();
@@ -285,6 +286,19 @@ export async function updatePipelineStage(
 
   if (status === "APPLYING") {
     await recordTimelineEvent(opportunityId, "APPLICATION_SUBMITTED", "Moved to applying stage");
+    await recordInteraction("APPLICATION_STARTED", { opportunityId });
+  }
+  if (status === "WON") {
+    await recordInteraction("WON", { opportunityId });
+  }
+  if (status === "LOST") {
+    await recordInteraction("LOST", { opportunityId });
+  }
+  if (status === "INTERESTED" || status === "RESEARCHING") {
+    await recordInteraction("SAVED", { opportunityId });
+  }
+  if (status === "ARCHIVED") {
+    await recordInteraction("DISMISSED", { opportunityId });
   }
 
   return savedLoot;
