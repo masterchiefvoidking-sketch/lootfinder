@@ -82,3 +82,40 @@ export const savedLootStatusSchema = z.enum([
 
 export type OpportunityFormData = z.infer<typeof opportunitySchema>;
 export type ProfileFormData = z.infer<typeof profileSchema>;
+
+export const manualDraftSchema = z.object({
+  title: z.string().min(3),
+  category: z.enum([
+    "GRANTS", "LOANS", "REBATES", "FREEBIES", "MARKETPLACE_DEALS", "AUCTIONS",
+    "LIQUIDATION", "CONTRACTOR_SUPPLIES", "BUSINESS_FUNDING", "LOCAL_PROGRAMS",
+    "TAX_CREDITS", "DISCOUNTS", "TOOLS_EQUIPMENT", "VEHICLES_TRAILERS", "HOUSING_PROPERTY",
+  ]),
+  summary: z.string().min(10).optional(),
+  estimatedValue: z.coerce.number().min(0).optional(),
+  deadline: z.string().optional(),
+  eligibility: z.string().optional(),
+  sourceUrl: z.string().url().optional().or(z.literal("")),
+  locationLimits: z.string().optional(),
+});
+
+export const urlCaptureSchema = z.object({
+  url: z.string().url("Valid URL required"),
+  title: z.string().optional(),
+  summary: z.string().optional(),
+  category: z.enum([
+    "GRANTS", "LOANS", "REBATES", "FREEBIES", "MARKETPLACE_DEALS", "AUCTIONS",
+    "LIQUIDATION", "CONTRACTOR_SUPPLIES", "BUSINESS_FUNDING", "LOCAL_PROGRAMS",
+    "TAX_CREDITS", "DISCOUNTS", "TOOLS_EQUIPMENT", "VEHICLES_TRAILERS", "HOUSING_PROPERTY",
+  ]).optional(),
+  estimatedValue: z.coerce.number().min(0).optional(),
+  deadline: z.string().optional(),
+  eligibility: z.string().optional(),
+});
+
+export const savedSearchSchema = z.object({
+  name: z.string().min(2),
+  url: z.string().url(),
+  notes: z.string().optional(),
+  reminderNotes: z.string().optional(),
+  sourceId: z.string().optional(),
+});

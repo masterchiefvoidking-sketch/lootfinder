@@ -3,11 +3,11 @@ import { processOpportunity } from "@/lib/services/opportunity";
 import type { OpportunityFormData } from "@/lib/validations";
 
 const sources = [
-  { name: "SBA.gov", type: "SBA" as const, url: "https://www.sba.gov", isVerified: true },
-  { name: "Grants.gov", type: "GOVERNMENT" as const, url: "https://www.grants.gov", isVerified: true },
-  { name: "Energy Star Rebates", type: "REBATE_PORTAL" as const, url: "https://www.energystar.gov", isVerified: true },
-  { name: "GovDeals", type: "GOVDEALS" as const, url: "https://www.govdeals.com", isVerified: true },
-  { name: "Manual Import", type: "MANUAL_IMPORT" as const, isVerified: false },
+  { name: "SBA.gov", type: "SBA" as const, url: "https://www.sba.gov", isVerified: true, category: "BUSINESS_FUNDING" as const, collectionMethod: "RSS_FEED" as const, trustLevel: "VERIFIED" as const, geographicScope: "United States", connectorId: "sba-resources" },
+  { name: "Grants.gov", type: "GOVERNMENT" as const, url: "https://www.grants.gov", isVerified: true, category: "GRANTS" as const, collectionMethod: "OFFICIAL_API" as const, trustLevel: "VERIFIED" as const, geographicScope: "United States", connectorId: "grants-gov" },
+  { name: "Energy Star Rebates", type: "REBATE_PORTAL" as const, url: "https://www.energystar.gov", isVerified: true, category: "REBATES" as const, collectionMethod: "CSV_DOWNLOAD" as const, trustLevel: "HIGH" as const, geographicScope: "US and Canada" },
+  { name: "GovDeals", type: "GOVDEALS" as const, url: "https://www.govdeals.com", isVerified: true, category: "AUCTIONS" as const, collectionMethod: "SAVED_SEARCH_URL" as const, trustLevel: "HIGH" as const, geographicScope: "United States", connectorId: "govdeals-saved-search" },
+  { name: "Manual Import", type: "MANUAL_IMPORT" as const, isVerified: false, category: "FREEBIES" as const, collectionMethod: "MANUAL_IMPORT" as const, trustLevel: "MEDIUM" as const },
 ];
 
 const demoOpportunities: OpportunityFormData[] = [
@@ -144,6 +144,8 @@ async function main() {
   await prisma.opportunityScore.deleteMany();
   await prisma.savedLoot.deleteMany();
   await prisma.opportunity.deleteMany();
+  await prisma.importDraft.deleteMany();
+  await prisma.savedSearch.deleteMany();
   await prisma.searchRun.deleteMany();
   await prisma.importBatch.deleteMany();
   await prisma.source.deleteMany();
@@ -157,6 +159,12 @@ async function main() {
           type: s.type,
           url: s.url ?? null,
           isVerified: s.isVerified,
+          category: s.category,
+          collectionMethod: s.collectionMethod,
+          trustLevel: s.trustLevel,
+          geographicScope: s.geographicScope ?? "",
+          connectorId: s.connectorId ?? null,
+          termsRules: "Manual import and official feeds only. No scraping.",
           description: `Demo source: ${s.name}`,
         },
       })
@@ -198,12 +206,43 @@ async function main() {
     data: {
       filename: "demo-seed.json",
       itemCount: demoOpportunities.length,
+      importMethod: "JSON_IMPORT",
       notes: "Initial demo seed data",
       sourceId: createdSources.find((s) => s.type === "MANUAL_IMPORT")?.id,
     },
   });
 
-  console.log(`Seeded ${demoOpportunities.length} opportunities, ${createdSources.length} sources, 1 profile.`);
+  if (govSource) {
+    await prisma.savedSearch.create({
+      data: {
+        name: "GovDeals — Fleet Vehicles TX",
+        url: "https://www.govdeals.com/index.cfm?fa=Main.AdvSearchResultsNew&searchPg=Classic&inv_num=&category=00&kwords=&state=TX",
+        reminderNotes: "Check every Monday for new fleet listings",
+        notes: "Saved search for Texas government surplus vehicles",
+        sourceId: govSource.id,
+      },
+    });
+  }
+
+  await prisma.importDraft.create({
+    data: {
+      title: "Pending Review — Local Tool Supplier Clearance",
+      category: "TOOLS_EQUIPMENT",
+      summary: "Imported via newsletter paste. 30% off contractor-grade tools while supplies last.",
+      estimatedValue: 500,
+      effortLevel: "LOW",
+      sourceUrl: "https://example-tools.com/clearance",
+      locationLimits: "Online — ships nationwide",
+      eligibility: "While supplies last",
+      normalizedTitle: "pending review local tool supplier clearance",
+      normalizedUrl: "https://example-tools.com/clearance",
+      importMethod: "NEWSLETTER_PASTE",
+      importStatus: "NEEDS_REVIEW",
+      rawPayload: JSON.stringify({ source: "demo-newsletter" }),
+    },
+  });
+
+  console.log(`Seeded ${demoOpportunities.length} opportunities, ${createdSources.length} sources, 1 profile, 1 saved search, 1 review draft.`);
 }
 
 main()

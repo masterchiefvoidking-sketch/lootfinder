@@ -77,3 +77,51 @@ export const ALERT_TYPE_LABELS: Record<string, string> = {
 export const CATEGORIES = Object.keys(CATEGORY_LABELS);
 export const EFFORT_LEVELS = Object.keys(EFFORT_LABELS);
 export const SAVED_LOOT_STATUSES = Object.keys(STATUS_LABELS);
+
+export const COLLECTION_METHOD_LABELS: Record<string, string> = {
+  MANUAL: "Manual",
+  OFFICIAL_API: "Official API",
+  RSS_FEED: "RSS Feed",
+  CSV_DOWNLOAD: "CSV Download",
+  GOVERNMENT_DATASET: "Government Dataset",
+  MANUAL_IMPORT: "Manual Import",
+  EMAIL_NEWSLETTER: "Email / Newsletter",
+  BROWSER_PASTE: "Browser Paste",
+  SAVED_SEARCH_URL: "Saved Search URL",
+  SCRAPING: "Scraping (Blocked)",
+};
+
+export const IMPORT_METHOD_LABELS: Record<string, string> = {
+  MANUAL_ADD: "Manual Add",
+  URL_CAPTURE: "URL Capture",
+  CSV_IMPORT: "CSV Import",
+  NEWSLETTER_PASTE: "Newsletter Paste",
+  JSON_IMPORT: "JSON Import",
+  SAVED_SEARCH: "Saved Search",
+};
+
+export const IMPORT_STATUS_LABELS: Record<string, string> = {
+  IMPORTED: "Imported",
+  NEEDS_REVIEW: "Needs Review",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+  DUPLICATE: "Duplicate",
+  SCAM_BAD_SOURCE: "Scam / Bad Source",
+};
+
+export const TRUST_LEVEL_LABELS: Record<string, string> = {
+  VERIFIED: "Verified",
+  HIGH: "High",
+  MEDIUM: "Medium",
+  LOW: "Low",
+  UNVERIFIED: "Unverified",
+};
+
+export const UPDATE_FREQUENCY_LABELS: Record<string, string> = {
+  REALTIME: "Realtime",
+  DAILY: "Daily",
+  WEEKLY: "Weekly",
+  MONTHLY: "Monthly",
+  MANUAL: "Manual",
+  ON_DEMAND: "On Demand",
+};

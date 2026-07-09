@@ -38,14 +38,34 @@ Open [http://localhost:3000](http://localhost:3000)
 ## MVP Features
 
 - **Dashboard** — Opportunity feed with loot scores
-- **Manual Add** — Create and score opportunities
-- **JSON Import** — Bulk import opportunities
+- **Source Engine** — Legal intake: manual add, URL capture, CSV, newsletter paste, saved searches
+- **Import Review Queue** — Imported loot reviewed before dashboard publish
+- **Connector Registry** — Defined connectors; scraping blocked by default
+- **Deduplication** — URL, title, and similarity matching
+- **Manual Add** — Create and score opportunities (direct) or via review queue
 - **Loot Score** — 0–100 weighted scoring with full breakdown
 - **Risk Flags** — Scam & burden detection with explanations
 - **Saved Loot Pipeline** — Track status from New → Won/Lost/Scam
 - **User Profile** — Match opportunities to your situation
 - **Alerts** — High-score and deadline notifications
 - **Audit Layer** — Score assumptions, missing data, and risk explanations
+
+## Source Engine
+
+Legal intake methods (no scraping):
+
+| Method | Route | Description |
+|--------|-------|-------------|
+| Manual Add | `/sources/manual` | Paste opportunity details → review queue |
+| URL Capture | `/sources/url` | Save URL, add summary later |
+| CSV Import | `/sources/csv` | Bulk import from official CSV exports |
+| Newsletter Paste | `/sources/newsletter` | Extract drafts from pasted email text |
+| Saved Searches | `/sources/saved-searches` | Track URLs to check manually |
+| JSON Import | `/sources/json` | Structured bulk import → review queue |
+| Review Queue | `/sources/review` | Approve, reject, or flag duplicates/scams |
+| Connectors | `/sources/connectors` | Registry of allowed collection methods |
+
+Import flow: **Imported → Needs Review → Approved** (then scored and published to dashboard).
 
 ## Architecture
 

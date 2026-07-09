@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass, User, Bell, Plus, Upload } from "lucide-react";
+import { Compass, User, Bell, Plus, Database } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const links = [
   { href: "/", label: "Dashboard", icon: Compass },
+  { href: "/sources", label: "Sources", icon: Database },
   { href: "/opportunities/new", label: "Add Loot", icon: Plus },
-  { href: "/import", label: "Import", icon: Upload },
   { href: "/alerts", label: "Alerts", icon: Bell },
   { href: "/profile", label: "Profile", icon: User },
 ];

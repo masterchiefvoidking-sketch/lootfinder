@@ -124,6 +124,54 @@ enum IncomeRange {
   PREFER_NOT_SAY
 }
 
+enum CollectionMethod {
+  MANUAL
+  OFFICIAL_API
+  RSS_FEED
+  CSV_DOWNLOAD
+  GOVERNMENT_DATASET
+  MANUAL_IMPORT
+  EMAIL_NEWSLETTER
+  BROWSER_PASTE
+  SAVED_SEARCH_URL
+  SCRAPING
+}
+
+enum UpdateFrequency {
+  REALTIME
+  DAILY
+  WEEKLY
+  MONTHLY
+  MANUAL
+  ON_DEMAND
+}
+
+enum TrustLevel {
+  VERIFIED
+  HIGH
+  MEDIUM
+  LOW
+  UNVERIFIED
+}
+
+enum ImportMethod {
+  MANUAL_ADD
+  URL_CAPTURE
+  CSV_IMPORT
+  NEWSLETTER_PASTE
+  JSON_IMPORT
+  SAVED_SEARCH
+}
+
+enum ImportStatus {
+  IMPORTED
+  NEEDS_REVIEW
+  APPROVED
+  REJECTED
+  DUPLICATE
+  SCAM_BAD_SOURCE
+}
+
 // --- Models ---
 
 model UserProfile {
@@ -146,16 +194,28 @@ model UserProfile {
 }
 
 model Source {
-  id            String       @id @default(cuid())
-  name          String
-  type          SourceType
-  url           String?
-  description   String?
-  isVerified    Boolean      @default(false)
-  createdAt     DateTime     @default(now())
-  opportunities Opportunity[]
-  searchRuns    SearchRun[]
-  importBatches ImportBatch[]
+  id                     String            @id @default(cuid())
+  name                   String
+  type                   SourceType
+  category               OpportunityCategory?
+  url                    String?
+  description            String?
+  isVerified             Boolean           @default(false)
+  collectionMethod       CollectionMethod  @default(MANUAL_IMPORT)
+  updateFrequency        UpdateFrequency   @default(MANUAL)
+  trustLevel             TrustLevel        @default(MEDIUM)
+  geographicScope        String            @default("")
+  termsRules             String            @default("")
+  notes                  String            @default("")
+  isActive               Boolean           @default(true)
+  connectorId            String?
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @default(now()) @updatedAt
+  opportunities          Opportunity[]
+  searchRuns             SearchRun[]
+  importBatches            ImportBatch[]
+  importDrafts           ImportDraft[]
+  savedSearches          SavedSearch[]
 }
 
 model Opportunity {
@@ -274,11 +334,56 @@ model SearchRun {
 }
 
 model ImportBatch {
-  id          String   @id @default(cuid())
-  sourceId    String?
-  source      Source?  @relation(fields: [sourceId], references: [id])
-  filename    String?
-  itemCount   Int      @default(0)
-  notes       String   @default("")
-  createdAt   DateTime @default(now())
+  id           String        @id @default(cuid())
+  sourceId     String?
+  source       Source?       @relation(fields: [sourceId], references: [id])
+  filename     String?
+  itemCount    Int           @default(0)
+  importMethod ImportMethod  @default(MANUAL_ADD)
+  notes        String        @default("")
+  createdAt    DateTime      @default(now())
+  drafts       ImportDraft[]
+}
+
+model ImportDraft {
+  id                      String              @id @default(cuid())
+  title                   String
+  category                OpportunityCategory @default(FREEBIES)
+  summary                 String              @default("")
+  estimatedValue          Float               @default(0)
+  effortLevel             EffortLevel         @default(MEDIUM)
+  deadline                DateTime?
+  locationLimits          String              @default("")
+  eligibility             String              @default("")
+  sourceUrl               String?
+  recommendedAction       String              @default("")
+  normalizedTitle         String
+  normalizedUrl           String              @default("")
+  importMethod            ImportMethod
+  importStatus            ImportStatus        @default(IMPORTED)
+  rawPayload              String              @default("{}")
+  duplicateNote           String              @default("")
+  duplicateOfDraftId      String?
+  duplicateOfOpportunityId String?
+  approvedOpportunityId   String?             @unique
+  sourceId                String?
+  source                  Source?             @relation(fields: [sourceId], references: [id])
+  importBatchId           String?
+  importBatch             ImportBatch?        @relation(fields: [importBatchId], references: [id])
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
+}
+
+model SavedSearch {
+  id            String    @id @default(cuid())
+  name          String
+  url           String
+  notes         String    @default("")
+  reminderNotes String    @default("")
+  lastCheckedAt DateTime?
+  isActive      Boolean   @default(true)
+  sourceId      String?
+  source        Source?   @relation(fields: [sourceId], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 }
