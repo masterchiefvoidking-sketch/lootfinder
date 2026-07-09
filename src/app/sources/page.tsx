@@ -88,6 +88,27 @@ export default async function SourcesPage() {
           <div className="flex items-center justify-between">
             <CardTitle className="text-base flex items-center gap-2">
               <ClipboardCheck className="h-4 w-4 text-primary" />
+              Source Intelligence
+            </CardTitle>
+            <Link href="/sources/intelligence" className="text-sm text-primary hover:underline flex items-center gap-1">
+              View dashboard <ArrowRight className="h-3 w-3" />
+            </Link>
+          </div>
+          <CardDescription>
+            Rank sources by value, trust, and performance. Discover and review new sources.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          <Link href="/sources/discover" className="text-xs px-2 py-1 rounded border border-border hover:bg-secondary">Discover Sources</Link>
+          <Link href="/sources/source-review" className="text-xs px-2 py-1 rounded border border-border hover:bg-secondary">Source Review</Link>
+        </CardContent>
+      </Card>
+
+      <Card className="border-primary/30">
+        <CardHeader className="pb-2">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-base flex items-center gap-2">
+              <ClipboardCheck className="h-4 w-4 text-primary" />
               Import Review Queue
             </CardTitle>
             <Link href="/sources/review" className="text-sm text-primary hover:underline flex items-center gap-1">

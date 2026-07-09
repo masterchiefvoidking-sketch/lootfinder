@@ -19,6 +19,7 @@ import {
   generateStageFollowUps,
   runRulesForOpportunity,
 } from "@/lib/services/automation";
+import { refreshSourceMetrics } from "@/lib/services/source-intelligence";
 
 async function getProfileForScoring() {
   return getActiveProfileForMatching();
@@ -177,6 +178,9 @@ export async function processOpportunity(data: OpportunityFormData) {
 
   await scheduleDeadlineReminders(opportunity.id);
   await runRulesForOpportunity(opportunity.id);
+  if (opportunity.sourceId) {
+    await refreshSourceMetrics(opportunity.sourceId);
+  }
 
   return opportunity;
 }

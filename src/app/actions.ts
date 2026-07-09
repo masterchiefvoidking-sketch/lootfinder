@@ -66,6 +66,13 @@ import {
 } from "@/lib/services/automation";
 import type { AutomationRuleTrigger, AutomationActionType, ScheduleInterval, AllowedCheckMethod } from "@/generated/prisma/client";
 import {
+  submitSourceForReview,
+  approveSourceReview,
+  rejectSourceReview,
+  refreshAllSourceMetrics,
+} from "@/lib/services/source-intelligence";
+import type { DiscoveryMethod, SourceIntelligenceCategory } from "@/generated/prisma/client";
+import {
   toggleChecklistItem,
   addChecklistItem,
   deleteChecklistItem,
@@ -653,4 +660,59 @@ export async function updateAutomationSettingsAction(data: {
   await updateAutomationSettings(data);
   revalidateAutomations();
   return { success: true };
+}
+
+function revalidateSourceIntelligence() {
+  revalidatePath("/sources");
+  revalidatePath("/sources/intelligence");
+  revalidatePath("/sources/discover");
+  revalidatePath("/sources/source-review");
+}
+
+export async function submitSourceDiscoveryAction(data: {
+  name: string;
+  url?: string;
+  description?: string;
+  discoveryMethod?: string;
+  primaryCategory?: string;
+  country?: string;
+  stateProvince?: string;
+  city?: string;
+  organization?: string;
+}) {
+  const result = await submitSourceForReview({
+    name: data.name,
+    url: data.url,
+    description: data.description,
+    discoveryMethod: (data.discoveryMethod ?? "USER_SUBMITTED") as DiscoveryMethod,
+    primaryCategory: data.primaryCategory as SourceIntelligenceCategory | undefined,
+    country: data.country,
+    stateProvince: data.stateProvince,
+    city: data.city,
+    organization: data.organization,
+  });
+  revalidateSourceIntelligence();
+  return {
+    success: true,
+    isDuplicate: result.isDuplicate,
+    duplicateReason: result.duplicateReason,
+  };
+}
+
+export async function approveSourceReviewAction(reviewId: string) {
+  await approveSourceReview(reviewId);
+  revalidateSourceIntelligence();
+  return { success: true };
+}
+
+export async function rejectSourceReviewAction(reviewId: string, notes?: string) {
+  await rejectSourceReview(reviewId, notes);
+  revalidateSourceIntelligence();
+  return { success: true };
+}
+
+export async function refreshSourceMetricsAction() {
+  const count = await refreshAllSourceMetrics();
+  revalidateSourceIntelligence();
+  return { success: true, count };
 }

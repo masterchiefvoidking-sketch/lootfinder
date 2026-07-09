@@ -237,6 +237,106 @@ enum ApprovalStatus {
   EXPIRED
 }
 
+enum SourceIntelligenceCategory {
+  GOVERNMENT
+  FEDERAL
+  STATE
+  COUNTY
+  CITY
+  UTILITY
+  UNIVERSITY
+  FOUNDATION
+  CORPORATE
+  MANUFACTURER
+  RETAILER
+  MARKETPLACE
+  AUCTION
+  LIQUIDATION
+  BANK
+  CREDIT_UNION
+  NONPROFIT
+  INDUSTRY_ASSOCIATION
+  CONSTRUCTION_SUPPLIER
+  REAL_ESTATE
+  EMPLOYMENT
+  EDUCATION
+  TAX_INCENTIVES
+  HEALTHCARE
+  TRAVEL
+  REWARDS_PROGRAM
+  COUPONS
+  CASHBACK
+  SUBSCRIPTION_OFFERS
+}
+
+enum SourceReputation {
+  VERIFIED
+  COMMUNITY_VERIFIED
+  OFFICIAL_GOVERNMENT
+  OFFICIAL_MANUFACTURER
+  KNOWN_RELIABLE
+  MIXED_QUALITY
+  UNVERIFIED
+  HIGH_RISK
+  BLOCKED
+}
+
+enum SourceOrgType {
+  GOVERNMENT
+  PRIVATE
+  NONPROFIT
+}
+
+enum DiscoveryMethod {
+  OFFICIAL_DIRECTORY
+  GOVERNMENT_AGENCY
+  PUBLIC_API
+  RSS_FEED
+  USER_SUBMITTED
+  PARTNER_ORGANIZATION
+  INDUSTRY_ASSOCIATION
+  OPEN_DATA_CATALOG
+  MANUAL_ADDITION
+}
+
+enum ComplianceStatus {
+  COMPLIANT
+  NEEDS_REVIEW
+  RESTRICTED
+  BLOCKED
+}
+
+enum SourceReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  NEEDS_MORE_INFO
+}
+
+enum SourceHistoryEventType {
+  ADDED
+  REMOVED
+  TRUST_CHANGED
+  REPUTATION_CHANGED
+  PERFORMANCE_UPDATED
+  CATEGORY_CHANGED
+  AVAILABILITY_CHANGED
+  CONNECTOR_CHANGED
+  COMPLIANCE_CHANGED
+  ACTIVATED
+  DEACTIVATED
+}
+
+enum SourceRelationshipType {
+  FEDERAL_TO_STATE
+  STATE_TO_COUNTY
+  COUNTY_TO_CITY
+  PROGRAM_TO_UTILITY
+  UTILITY_TO_MANUFACTURER
+  PARENT_TO_CHILD
+  RELATED
+}
+
 enum ReminderType {
   APPLICATION_DEADLINE
   REBATE_SUBMISSION
@@ -425,6 +525,29 @@ model Source {
   notes                  String            @default("")
   isActive               Boolean           @default(true)
   connectorId            String?
+  country                String            @default("")
+  stateProvince          String            @default("")
+  city                   String            @default("")
+  county                 String            @default("")
+  zipCoverage            String            @default("[]")
+  serviceArea            String            @default("")
+  primaryCategory        SourceIntelligenceCategory?
+  categories             String            @default("[]")
+  organization           String            @default("")
+  orgType                SourceOrgType?
+  reputation             SourceReputation  @default(UNVERIFIED)
+  popularity             Int               @default(0)
+  authRequired           Boolean           @default(false)
+  apiAvailable           Boolean           @default(false)
+  rssAvailable           Boolean           @default(false)
+  manualOnly             Boolean           @default(false)
+  lastCheckedAt          DateTime?
+  nextCheckAt            DateTime?
+  termsOfUse             String            @default("")
+  allowedMethods         String            @default("[]")
+  frequencyLimit         String            @default("")
+  manualReviewRequired   Boolean           @default(true)
+  complianceStatus       ComplianceStatus  @default(NEEDS_REVIEW)
   createdAt              DateTime          @default(now())
   updatedAt              DateTime          @default(now()) @updatedAt
   opportunities          Opportunity[]
@@ -433,6 +556,13 @@ model Source {
   importDrafts           ImportDraft[]
   savedSearches          SavedSearch[]
   scheduledChecks        ScheduledCheck[]
+  metrics                SourceMetrics?
+  history                SourceHistory[]
+  parentRelationships    SourceRelationship[] @relation("ParentSource")
+  childRelationships     SourceRelationship[] @relation("ChildSource")
+  recommendations        SourceRecommendation[]
+  verifications          SourceVerification[]
+  healthSnapshots        SourceHealth[]
 }
 
 model Opportunity {
@@ -946,4 +1076,118 @@ model ApprovalRequest {
 
   @@index([status])
   @@index([opportunityId])
+}
+
+model SourceMetrics {
+  id                    String   @id @default(cuid())
+  sourceId              String   @unique
+  source                Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  totalOpportunities    Int      @default(0)
+  approvedOpportunities Int      @default(0)
+  rejectedOpportunities Int      @default(0)
+  scamFlags             Int      @default(0)
+  averageLootScore      Float    @default(0)
+  averageUserRating     Float    @default(0)
+  averageValue          Float    @default(0)
+  highestValueFound     Float    @default(0)
+  avgDaysBetweenFinds   Float    @default(0)
+  winRate               Float    @default(0)
+  averagePaperwork      Float    @default(0)
+  averageEffort         Float    @default(0)
+  averageRoiEstimate    Float    @default(0)
+  intelligenceScore     Float    @default(0)
+  updatedAt             DateTime @updatedAt
+}
+
+model SourceHistory {
+  id          String                 @id @default(cuid())
+  sourceId    String
+  source      Source                 @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  eventType   SourceHistoryEventType
+  field       String                 @default("")
+  previousValue String               @default("")
+  newValue    String                 @default("")
+  explanation String                 @default("")
+  createdAt   DateTime               @default(now())
+
+  @@index([sourceId, createdAt])
+}
+
+model SourceRelationship {
+  id           String                 @id @default(cuid())
+  parentId     String
+  parent       Source                 @relation("ParentSource", fields: [parentId], references: [id], onDelete: Cascade)
+  childId      String
+  child        Source                 @relation("ChildSource", fields: [childId], references: [id], onDelete: Cascade)
+  relationType SourceRelationshipType @default(RELATED)
+  description  String                 @default("")
+  createdAt    DateTime               @default(now())
+
+  @@unique([parentId, childId])
+  @@index([parentId])
+  @@index([childId])
+}
+
+model SourceRecommendation {
+  id            String   @id @default(cuid())
+  sourceId      String
+  source        Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  score         Float    @default(0)
+  explanation   String
+  factors       String   @default("[]")
+  isDismissed   Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@index([sourceId, score])
+}
+
+model SourceHealth {
+  id              String   @id @default(cuid())
+  sourceId        String
+  source          Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  healthScore     Float    @default(0)
+  productivityRank Int     @default(0)
+  trustScore      Float    @default(0)
+  growthRate      Float    @default(0)
+  needsReview     Boolean  @default(false)
+  snapshotData    String   @default("{}")
+  createdAt       DateTime @default(now())
+
+  @@index([sourceId, createdAt])
+}
+
+model SourceVerification {
+  id          String   @id @default(cuid())
+  sourceId    String
+  source      Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  verifiedBy  String   @default("system")
+  voteType    String   @default("neutral")
+  notes       String   @default("")
+  isModerated Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([sourceId])
+}
+
+model SourceReview {
+  id              String             @id @default(cuid())
+  name            String
+  url             String             @default("")
+  description     String             @default("")
+  discoveryMethod DiscoveryMethod    @default(MANUAL_ADDITION)
+  primaryCategory SourceIntelligenceCategory?
+  country         String             @default("")
+  stateProvince   String             @default("")
+  city            String             @default("")
+  organization    String             @default("")
+  orgType         SourceOrgType?
+  status          SourceReviewStatus @default(PENDING)
+  reviewNotes     String             @default("")
+  duplicateOfId   String?
+  approvedSourceId String?           @unique
+  submittedData   String             @default("{}")
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([status])
 }

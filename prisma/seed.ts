@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { processOpportunity } from "@/lib/services/opportunity";
 import { seedDefaultProfilesIfEmpty } from "@/lib/services/profile";
+import { seedSourceIntelligenceForExisting, refreshAllSourceMetrics } from "@/lib/services/source-intelligence";
 import type { OpportunityFormData } from "@/lib/validations";
 
 const sources = [
