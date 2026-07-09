@@ -20,6 +20,7 @@ import {
   ClipboardList,
   Brain,
   Bot,
+  Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -36,6 +37,7 @@ const sidebarLinks = [
   { href: "/calendar", label: "Calendar", icon: Calendar },
   { href: "/compare", label: "Compare", icon: GitCompare },
   { href: "/intelligence", label: "Intelligence", icon: Brain },
+  { href: "/wealth", label: "Wealth", icon: Wallet },
   { href: "/automations", label: "Automations", icon: Bot },
   { href: "/reports", label: "Reports", icon: BarChart3 },
   { href: "/sources", label: "Sources", icon: Database },

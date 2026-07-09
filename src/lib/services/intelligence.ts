@@ -258,6 +258,12 @@ export async function recordOutcome(
   }
 
   await refreshGoalProgress();
+
+  if (data.valueCaptured && data.valueCaptured > 0) {
+    const { syncFromOpportunityOutcome } = await import("./wealth");
+    await syncFromOpportunityOutcome(opportunityId).catch(() => {});
+  }
+
   return record;
 }
 

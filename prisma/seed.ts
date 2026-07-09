@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { processOpportunity } from "@/lib/services/opportunity";
 import { seedDefaultProfilesIfEmpty } from "@/lib/services/profile";
 import { seedSourceIntelligenceForExisting, refreshAllSourceMetrics } from "@/lib/services/source-intelligence";
+import { seedWealthFromExistingData } from "@/lib/services/wealth";
 import type { OpportunityFormData } from "@/lib/validations";
 
 const sources = [
@@ -279,6 +280,10 @@ async function main() {
     create: { id: "default" },
     update: {},
   });
+
+  await seedSourceIntelligenceForExisting();
+  await refreshAllSourceMetrics();
+  await seedWealthFromExistingData();
 }
 
 main()

@@ -71,6 +71,13 @@ import {
   rejectSourceReview,
   refreshAllSourceMetrics,
 } from "@/lib/services/source-intelligence";
+import {
+  recordIncome,
+  recordSavings,
+  confirmIncome,
+  generateWealthExport,
+  refreshWealthSnapshot,
+} from "@/lib/services/wealth";
 import type { DiscoveryMethod, SourceIntelligenceCategory } from "@/generated/prisma/client";
 import {
   toggleChecklistItem,
@@ -715,4 +722,70 @@ export async function refreshSourceMetricsAction() {
   const count = await refreshAllSourceMetrics();
   revalidateSourceIntelligence();
   return { success: true, count };
+}
+
+function revalidateWealth() {
+  revalidatePath("/wealth");
+}
+
+export async function exportWealthAction(format: "csv" | "tax" = "csv") {
+  return generateWealthExport(undefined, format);
+}
+
+export async function confirmIncomeAction(id: string) {
+  await confirmIncome(id);
+  revalidateWealth();
+  return { success: true };
+}
+
+export async function recordIncomeAction(data: {
+  opportunityId?: string;
+  category: string;
+  amount: number;
+  status?: string;
+  sourceName?: string;
+}) {
+  const validCategories = [
+    "GRANT", "REBATE_PAID", "CASH_REWARD", "REFERRAL_BONUS", "BUSINESS_INCENTIVE",
+    "TAX_REFUND", "GOVERNMENT_ASSISTANCE", "SCHOLARSHIP", "INSURANCE_REIMBURSEMENT", "OTHER",
+  ];
+  if (!validCategories.includes(data.category)) return { error: "Invalid category" };
+  await recordIncome({
+    opportunityId: data.opportunityId,
+    category: data.category as Parameters<typeof recordIncome>[0]["category"],
+    amount: data.amount,
+    status: (data.status as Parameters<typeof recordIncome>[0]["status"]) ?? "ESTIMATED",
+    sourceName: data.sourceName,
+  });
+  revalidateWealth();
+  return { success: true };
+}
+
+export async function recordSavingsAction(data: {
+  opportunityId?: string;
+  category: string;
+  amount: number;
+  status?: string;
+  description?: string;
+}) {
+  const validCategories = [
+    "COUPON", "DISCOUNT_CODE", "CASHBACK", "PRICE_DROP", "NEGOTIATED_SAVINGS",
+    "UTILITY_INCENTIVE", "ENERGY_REBATE", "MANUFACTURER_PROMOTION", "OTHER",
+  ];
+  if (!validCategories.includes(data.category)) return { error: "Invalid category" };
+  await recordSavings({
+    opportunityId: data.opportunityId,
+    category: data.category as Parameters<typeof recordSavings>[0]["category"],
+    amount: data.amount,
+    status: (data.status as Parameters<typeof recordSavings>[0]["status"]) ?? "ESTIMATED",
+    description: data.description,
+  });
+  revalidateWealth();
+  return { success: true };
+}
+
+export async function refreshWealthSnapshotAction() {
+  await refreshWealthSnapshot();
+  revalidateWealth();
+  return { success: true };
 }

@@ -313,6 +313,93 @@ enum SourceReviewStatus {
   NEEDS_MORE_INFO
 }
 
+enum ValueStatus {
+  ESTIMATED
+  EXPECTED
+  CONFIRMED
+}
+
+enum IncomeCategory {
+  GRANT
+  REBATE_PAID
+  CASH_REWARD
+  REFERRAL_BONUS
+  BUSINESS_INCENTIVE
+  TAX_REFUND
+  GOVERNMENT_ASSISTANCE
+  SCHOLARSHIP
+  INSURANCE_REIMBURSEMENT
+  OTHER
+}
+
+enum SavingsCategory {
+  COUPON
+  DISCOUNT_CODE
+  CASHBACK
+  PRICE_DROP
+  NEGOTIATED_SAVINGS
+  UTILITY_INCENTIVE
+  ENERGY_REBATE
+  MANUFACTURER_PROMOTION
+  OTHER
+}
+
+enum AssetType {
+  VEHICLE
+  TOOLS
+  EQUIPMENT
+  ELECTRONICS
+  FURNITURE
+  BUILDING_MATERIALS
+  PROPERTY
+  SOFTWARE_LICENSE
+  OTHER
+}
+
+enum BusinessBenefitType {
+  EQUIPMENT_PURCHASED
+  STARTUP_FUNDING
+  BUSINESS_GRANT
+  TAX_CREDIT
+  SUPPLIER_DISCOUNT
+  OPERATING_COST_REDUCTION
+  TRAINING_FUNDING
+  CERTIFICATION_REIMBURSEMENT
+  OTHER
+}
+
+enum WealthGoalType {
+  SAVE_AMOUNT
+  RECEIVE_GRANT
+  REDUCE_UTILITY
+  ACQUIRE_EQUIPMENT
+  FUND_STARTUP
+  COMPLETE_APPLICATIONS
+  EARN_AMOUNT
+  CUSTOM
+}
+
+enum AchievementType {
+  FIRST_100_SAVED
+  FIRST_GRANT_WON
+  FIRST_1000_EARNED
+  TEN_SUCCESSFUL_APPLICATIONS
+  FIVE_CONSECUTIVE_WINS
+  TEN_THOUSAND_LIFETIME
+  HIGHEST_SINGLE_OPPORTUNITY
+  MOST_EFFICIENT_OPPORTUNITY
+  CUSTOM
+}
+
+enum TimelinePeriod {
+  DAILY
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  YEARLY
+  LIFETIME
+}
+
 enum SourceHistoryEventType {
   ADDED
   REMOVED
@@ -507,6 +594,14 @@ model UserProfile {
   maxEffortLevel        EffortLevel    @default(MEDIUM)
   createdAt             DateTime       @default(now())
   updatedAt             DateTime       @updatedAt
+  incomeRecords         IncomeRecord[]
+  savingsRecords        SavingsRecord[]
+  assetRecords          AssetRecord[]
+  financialEvents       FinancialEvent[]
+  wealthGoals           WealthGoal[]
+  achievements          Achievement[]
+  portfolioSnapshots    PortfolioSnapshot[]
+  roiHistory            ROIHistory[]
 }
 
 model Source {
@@ -616,6 +711,11 @@ model Opportunity {
   notifications          Notification[]
   automationEvents       AutomationEvent[]
   approvalRequests       ApprovalRequest[]
+  incomeRecords          IncomeRecord[]
+  savingsRecords         SavingsRecord[]
+  assetRecords           AssetRecord[]
+  financialEvents        FinancialEvent[]
+  evidence               Evidence[]
   estimatedTimeMinutes  Int                 @default(0)
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
@@ -1190,4 +1290,181 @@ model SourceReview {
   updatedAt       DateTime           @updatedAt
 
   @@index([status])
+}
+
+model FinancialEvent {
+  id            String      @id @default(cuid())
+  profileId     String?
+  profile       UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  opportunityId String?
+  opportunity   Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  eventType     String
+  category      String
+  amount        Float
+  status        ValueStatus @default(ESTIMATED)
+  description   String      @default("")
+  eventDate     DateTime    @default(now())
+  metadata      String      @default("{}")
+  createdAt     DateTime    @default(now())
+
+  @@index([profileId, eventDate])
+  @@index([opportunityId])
+  @@index([status, eventDate])
+  @@index([eventType, eventDate])
+}
+
+model IncomeRecord {
+  id              String         @id @default(cuid())
+  profileId       String?
+  profile         UserProfile?   @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  opportunityId   String?
+  opportunity     Opportunity?   @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  category        IncomeCategory
+  amount          Float
+  status          ValueStatus    @default(ESTIMATED)
+  sourceName      String         @default("")
+  submissionDate  DateTime?
+  approvalDate    DateTime?
+  paymentDate     DateTime?
+  notes           String         @default("")
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  evidence        Evidence[]
+
+  @@index([profileId, status])
+  @@index([opportunityId])
+  @@index([paymentDate])
+}
+
+model SavingsRecord {
+  id            String          @id @default(cuid())
+  profileId     String?
+  profile       UserProfile?    @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  opportunityId String?
+  opportunity   Opportunity?    @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  category      SavingsCategory
+  amount        Float
+  status        ValueStatus     @default(ESTIMATED)
+  description   String          @default("")
+  redeemedAt    DateTime?
+  notes         String          @default("")
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  evidence      Evidence[]
+
+  @@index([profileId, status])
+  @@index([opportunityId])
+}
+
+model AssetRecord {
+  id                  String      @id @default(cuid())
+  profileId           String?
+  profile             UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  opportunityId       String?
+  opportunity         Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  assetType           AssetType
+  name                String
+  estimatedMarketValue Float      @default(0)
+  purchasePrice       Float       @default(0)
+  estimatedSavings    Float       @default(0)
+  status              ValueStatus @default(ESTIMATED)
+  acquisitionDate     DateTime?
+  notes               String      @default("")
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+  evidence            Evidence[]
+
+  @@index([profileId])
+  @@index([opportunityId])
+}
+
+model Evidence {
+  id              String        @id @default(cuid())
+  opportunityId   String?
+  opportunity     Opportunity?  @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  incomeRecordId  String?
+  incomeRecord    IncomeRecord? @relation(fields: [incomeRecordId], references: [id], onDelete: SetNull)
+  savingsRecordId String?
+  savingsRecord   SavingsRecord? @relation(fields: [savingsRecordId], references: [id], onDelete: SetNull)
+  assetRecordId   String?
+  assetRecord     AssetRecord?  @relation(fields: [assetRecordId], references: [id], onDelete: SetNull)
+  title           String
+  description     String        @default("")
+  filePath        String        @default("")
+  linkUrl         String?
+  createdAt       DateTime      @default(now())
+
+  @@index([opportunityId])
+}
+
+model ROIHistory {
+  id                    String      @id @default(cuid())
+  profileId             String?
+  profile               UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  period                TimelinePeriod @default(MONTHLY)
+  estimatedRoi          Float       @default(0)
+  confirmedRoi          Float       @default(0)
+  estimatedSavings      Float       @default(0)
+  confirmedSavings      Float       @default(0)
+  moneyEarned           Float       @default(0)
+  moneyInvested         Float       @default(0)
+  hoursInvested         Float       @default(0)
+  applicationsSubmitted Int         @default(0)
+  applicationsWon       Int         @default(0)
+  approvalRate          Float       @default(0)
+  returnPerHour         Float       @default(0)
+  snapshotData          String      @default("{}")
+  createdAt             DateTime    @default(now())
+
+  @@index([profileId, period, createdAt])
+}
+
+model WealthGoal {
+  id           String         @id @default(cuid())
+  profileId    String?
+  profile      UserProfile?   @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  goalType     WealthGoalType
+  title        String
+  description  String         @default("")
+  targetValue  Float?
+  currentValue Float          @default(0)
+  period       String         @default("yearly")
+  isActive     Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([profileId, isActive])
+}
+
+model Achievement {
+  id           String          @id @default(cuid())
+  profileId    String?
+  profile      UserProfile?    @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  type         AchievementType
+  title        String
+  description  String          @default("")
+  valueAtUnlock Float?
+  unlockedAt   DateTime        @default(now())
+  metadata     String          @default("{}")
+
+  @@index([profileId])
+  @@unique([profileId, type])
+}
+
+model PortfolioSnapshot {
+  id              String      @id @default(cuid())
+  profileId       String?
+  profile         UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  period          TimelinePeriod @default(MONTHLY)
+  lifetimeValue   Float       @default(0)
+  moneyEarned     Float       @default(0)
+  moneySaved      Float       @default(0)
+  assetsValue     Float       @default(0)
+  confirmedValue  Float       @default(0)
+  estimatedValue  Float       @default(0)
+  hoursInvested   Float       @default(0)
+  snapshotData    String      @default("{}")
+  createdAt       DateTime    @default(now())
+
+  @@index([profileId, period, createdAt])
 }
