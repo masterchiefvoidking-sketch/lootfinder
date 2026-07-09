@@ -129,17 +129,20 @@ export const profileSchema = z.object({
   maxEffortLevel: z.enum(["MINIMAL", "LOW", "MEDIUM", "HIGH", "EXTREME"]).optional(),
 });
 
-export const savedLootStatusSchema = z.enum([
+export const pipelineStageSchema = z.enum([
   "NEW",
-  "WORTH_REVIEWING",
-  "APPLY",
+  "REVIEWED",
+  "INTERESTED",
+  "RESEARCHING",
+  "APPLYING",
   "WAITING",
   "WON",
   "LOST",
-  "REJECTED",
-  "IGNORE",
-  "SCAM_BAD_DEAL",
+  "ARCHIVED",
 ]);
+
+/** @deprecated use pipelineStageSchema */
+export const savedLootStatusSchema = pipelineStageSchema;
 
 export type OpportunityFormData = z.infer<typeof opportunitySchema>;
 export type ProfileFormData = z.infer<typeof profileSchema>;

@@ -5,7 +5,7 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import { getScoreColor, getScoreLabel } from "@/lib/scoring";
 import { getMatchBadgeVariant, getMatchLabelColor } from "@/lib/matching";
 import type { ProfileMatchResult } from "@/lib/matching";
-import { CATEGORY_LABELS, EFFORT_LABELS, RISK_LABELS, STATUS_LABELS } from "@/lib/constants";
+import { CATEGORY_LABELS, EFFORT_LABELS, RISK_LABELS, PIPELINE_LABELS } from "@/lib/constants";
 import { AlertTriangle, ExternalLink, MapPin } from "lucide-react";
 import type { Opportunity, OpportunityScore, RiskFlag, SavedLoot, Source } from "@/generated/prisma/client";
 
@@ -19,9 +19,10 @@ type OpportunityWithRelations = Opportunity & {
 interface OpportunityCardProps {
   opportunity: OpportunityWithRelations;
   profileMatch?: ProfileMatchResult;
+  compact?: boolean;
 }
 
-export function OpportunityCard({ opportunity, profileMatch }: OpportunityCardProps) {
+export function OpportunityCard({ opportunity, profileMatch, compact }: OpportunityCardProps) {
   const score = opportunity.score?.totalScore ?? 0;
   const band = opportunity.score?.scoreBand || getScoreLabel(score);
   const topReason = (() => {
@@ -34,6 +35,24 @@ export function OpportunityCard({ opportunity, profileMatch }: OpportunityCardPr
   })();
   const hasCriticalRisk = opportunity.riskFlags.some((f) => f.severity === "CRITICAL" || f.severity === "HIGH");
 
+  if (compact) {
+    return (
+      <Card className="hover:border-primary/40 transition-colors">
+        <CardContent className="p-3 space-y-2">
+          <div className="flex justify-between gap-2">
+            <Link href={`/opportunities/${opportunity.id}`} className="text-sm font-medium hover:text-primary line-clamp-2">
+              {opportunity.title}
+            </Link>
+            <span className={`text-sm font-bold shrink-0 ${getScoreColor(score)}`}>{score}</span>
+          </div>
+          <div className="flex justify-between text-xs text-muted-foreground">
+            <span>{formatCurrency(opportunity.estimatedValue)}</span>
+            <span>{formatDate(opportunity.deadline)}</span>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
   return (
     <Card className="hover:border-primary/40 transition-colors">
       <CardHeader className="pb-2">
@@ -81,7 +100,7 @@ export function OpportunityCard({ opportunity, profileMatch }: OpportunityCardPr
             {RISK_LABELS[opportunity.riskLevel]} risk
           </Badge>
           {opportunity.savedLoot && (
-            <Badge variant="outline">{STATUS_LABELS[opportunity.savedLoot.status]}</Badge>
+            <Badge variant="outline">{PIPELINE_LABELS[opportunity.savedLoot.status]}</Badge>
           )}
         </div>
 

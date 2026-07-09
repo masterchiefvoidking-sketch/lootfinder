@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { STATUS_LABELS, SAVED_LOOT_STATUSES } from "@/lib/constants";
-import { updateStatusAction } from "@/app/actions";
+import { PIPELINE_STAGES, PIPELINE_LABELS } from "@/lib/constants";
+import { updatePipelineStageAction } from "@/app/actions";
 
 interface StatusSelectProps {
   opportunityId: string;
@@ -20,7 +20,7 @@ export function StatusSelect({ opportunityId, currentStatus }: StatusSelectProps
   async function handleChange(newStatus: string) {
     setStatus(newStatus);
     setLoading(true);
-    await updateStatusAction(opportunityId, newStatus);
+    await updatePipelineStageAction(opportunityId, newStatus);
     setLoading(false);
     router.refresh();
   }
@@ -33,9 +33,9 @@ export function StatusSelect({ opportunityId, currentStatus }: StatusSelectProps
         disabled={loading}
         className="w-48"
       >
-        {SAVED_LOOT_STATUSES.map((s) => (
+        {PIPELINE_STAGES.map((s) => (
           <option key={s} value={s}>
-            {STATUS_LABELS[s]}
+            {PIPELINE_LABELS[s]}
           </option>
         ))}
       </Select>

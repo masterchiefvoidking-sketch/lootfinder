@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   processOpportunity,
-  updateSavedLootStatus,
+  updatePipelineStage,
   markAlertRead,
 } from "@/lib/services/opportunity";
 import {
@@ -30,13 +30,30 @@ import { extractFromNewsletter } from "@/lib/sources/newsletter-parser";
 import {
   opportunitySchema,
   profileSchema,
+  pipelineStageSchema,
   savedLootStatusSchema,
   importOpportunitySchema,
   manualDraftSchema,
   urlCaptureSchema,
   savedSearchSchema,
 } from "@/lib/validations";
-import type { ImportStatus } from "@/generated/prisma/client";
+import { saveOpportunityFilter } from "@/lib/services/reports";
+import {
+  toggleChecklistItem,
+  addChecklistItem,
+  deleteChecklistItem,
+} from "@/lib/services/checklist";
+import { createNote } from "@/lib/services/notes";
+import { createReminder, offsetDueDate } from "@/lib/services/reminders";
+import { addLinkAttachment } from "@/lib/services/attachments";
+import {
+  batchArchive,
+  batchRescore,
+  batchAssignTags,
+  batchCreateReminder,
+  batchUpdateStage,
+} from "@/lib/services/batch";
+import type { ImportStatus, PipelineStage } from "@/generated/prisma/client";
 
 export async function createOpportunityAction(formData: FormData) {
   const raw = Object.fromEntries(formData.entries());
@@ -52,11 +69,16 @@ export async function createOpportunityAction(formData: FormData) {
 }
 
 export async function updateStatusAction(opportunityId: string, status: string) {
-  const parsed = savedLootStatusSchema.safeParse(status);
+  return updatePipelineStageAction(opportunityId, status);
+}
+
+export async function updatePipelineStageAction(opportunityId: string, status: string) {
+  const parsed = pipelineStageSchema.safeParse(status);
   if (!parsed.success) return { error: "Invalid status" };
 
-  await updateSavedLootStatus(opportunityId, parsed.data);
+  await updatePipelineStage(opportunityId, parsed.data);
   revalidatePath("/");
+  revalidatePath("/pipeline");
   revalidatePath(`/opportunities/${opportunityId}`);
   return { success: true };
 }
@@ -328,5 +350,104 @@ export async function createSavedSearchAction(formData: FormData) {
 export async function markSavedSearchCheckedAction(id: string) {
   await markSavedSearchChecked(id);
   revalidatePath("/sources/saved-searches");
+  return { success: true };
+}
+
+// --- Command Center Actions ---
+
+export async function toggleChecklistAction(id: string, opportunityId: string) {
+  await toggleChecklistItem(id, opportunityId);
+  revalidatePath(`/opportunities/${opportunityId}`);
+  return { success: true };
+}
+
+export async function addChecklistItemAction(opportunityId: string, title: string) {
+  await addChecklistItem(opportunityId, title);
+  revalidatePath(`/opportunities/${opportunityId}`);
+  return { success: true };
+}
+
+export async function deleteChecklistItemAction(id: string, opportunityId: string) {
+  await deleteChecklistItem(id, opportunityId);
+  revalidatePath(`/opportunities/${opportunityId}`);
+  return { success: true };
+}
+
+export async function createNoteAction(
+  opportunityId: string,
+  content: string,
+  opts?: { isPinned?: boolean; isPrivate?: boolean }
+) {
+  await createNote(opportunityId, content, opts);
+  revalidatePath(`/opportunities/${opportunityId}`);
+  return { success: true };
+}
+
+export async function createReminderAction(input: {
+  opportunityId?: string;
+  title: string;
+  preset?: "tomorrow" | "threeDays" | "oneWeek";
+  dueAt?: string;
+  recurrence?: "NONE" | "DAILY" | "WEEKLY" | "MONTHLY";
+}) {
+  const days = input.preset === "tomorrow" ? 1 : input.preset === "threeDays" ? 3 : input.preset === "oneWeek" ? 7 : 0;
+  const dueAt = input.dueAt ? new Date(input.dueAt) : offsetDueDate(days || 1);
+  await createReminder({
+    opportunityId: input.opportunityId,
+    title: input.title,
+    dueAt,
+    recurrence: input.recurrence ?? "NONE",
+  });
+  if (input.opportunityId) revalidatePath(`/opportunities/${input.opportunityId}`);
+  revalidatePath("/");
+  return { success: true };
+}
+
+export async function addLinkAttachmentAction(opportunityId: string, linkUrl: string, filename: string) {
+  await addLinkAttachment(opportunityId, linkUrl, filename);
+  revalidatePath(`/opportunities/${opportunityId}`);
+  return { success: true };
+}
+
+function revalidateAll() {
+  revalidatePath("/");
+  revalidatePath("/pipeline");
+  revalidatePath("/saved");
+  revalidatePath("/watchlist");
+}
+
+export async function batchArchiveAction(ids: string[]) {
+  await batchArchive(ids);
+  revalidateAll();
+  return { success: true };
+}
+
+export async function batchRescoreAction(ids: string[]) {
+  await batchRescore(ids);
+  revalidateAll();
+  return { success: true };
+}
+
+export async function batchReminderAction(ids: string[]) {
+  await batchCreateReminder(ids, 3);
+  revalidateAll();
+  return { success: true };
+}
+
+export async function batchStageAction(ids: string[], stage: PipelineStage) {
+  await batchUpdateStage(ids, stage);
+  revalidateAll();
+  return { success: true };
+}
+
+export async function batchTagsAction(ids: string[], tags: string[]) {
+  await batchAssignTags(ids, tags);
+  revalidateAll();
+  return { success: true };
+}
+
+export async function saveFilterAction(name: string, filters: Record<string, unknown>) {
+  await saveOpportunityFilter(name, filters);
+  revalidatePath("/");
   return { success: true };
 }

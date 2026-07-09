@@ -31,17 +31,24 @@ export const RISK_LABELS: Record<string, string> = {
   CRITICAL: "Critical",
 };
 
-export const STATUS_LABELS: Record<string, string> = {
+export const PIPELINE_LABELS: Record<string, string> = {
   NEW: "New",
-  WORTH_REVIEWING: "Worth Reviewing",
-  APPLY: "Apply",
+  REVIEWED: "Reviewed",
+  INTERESTED: "Interested",
+  RESEARCHING: "Researching",
+  APPLYING: "Applying",
   WAITING: "Waiting",
   WON: "Won",
   LOST: "Lost",
-  REJECTED: "Rejected",
-  IGNORE: "Ignore",
-  SCAM_BAD_DEAL: "Scam / Bad Deal",
+  ARCHIVED: "Archived",
 };
+
+/** @deprecated use PIPELINE_LABELS */
+export const STATUS_LABELS = PIPELINE_LABELS;
+
+export const PIPELINE_STAGES = Object.keys(PIPELINE_LABELS);
+/** @deprecated use PIPELINE_STAGES */
+export const SAVED_LOOT_STATUSES = PIPELINE_STAGES;
 
 export const SOURCE_TYPE_LABELS: Record<string, string> = {
   GOVERNMENT: "Government",
@@ -76,7 +83,6 @@ export const ALERT_TYPE_LABELS: Record<string, string> = {
 
 export const CATEGORIES = Object.keys(CATEGORY_LABELS);
 export const EFFORT_LEVELS = Object.keys(EFFORT_LABELS);
-export const SAVED_LOOT_STATUSES = Object.keys(STATUS_LABELS);
 
 export const COLLECTION_METHOD_LABELS: Record<string, string> = {
   MANUAL: "Manual",

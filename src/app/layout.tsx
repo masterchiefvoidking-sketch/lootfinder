@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { Nav } from "@/components/layout/nav";
+import { CommandCenterShell } from "@/components/layout/command-center-shell";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -26,8 +26,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
-        <Nav />
-        <main className="flex-1">{children}</main>
+        <CommandCenterShell>{children}</CommandCenterShell>
       </body>
     </html>
   );

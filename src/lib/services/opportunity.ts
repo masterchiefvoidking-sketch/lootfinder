@@ -9,7 +9,10 @@ import {
   type ProfileMatchResult,
 } from "@/lib/matching";
 import type { OpportunityFormData } from "@/lib/validations";
-import type { SavedLootStatus } from "@/generated/prisma/client";
+import type { PipelineStage } from "@/generated/prisma/client";
+import { EFFORT_TIME_MINUTES } from "@/lib/command-center/constants";
+import { recordTimelineEvent } from "@/lib/services/timeline";
+import { seedChecklistForOpportunity } from "@/lib/services/checklist";
 
 async function getProfileForScoring() {
   return getActiveProfileForMatching();
@@ -121,9 +124,10 @@ export async function processOpportunity(data: OpportunityFormData) {
       },
       savedLoot: {
         create: {
-          status: isLikelyScam(riskFlags) ? "SCAM_BAD_DEAL" : "NEW",
+          status: isLikelyScam(riskFlags) ? "ARCHIVED" : "NEW",
         },
       },
+      estimatedTimeMinutes: EFFORT_TIME_MINUTES[data.effortLevel] ?? 60,
     },
     include: {
       score: true,
@@ -133,6 +137,12 @@ export async function processOpportunity(data: OpportunityFormData) {
       source: true,
     },
   });
+
+  await recordTimelineEvent(opportunity.id, "CREATED", `Opportunity created: ${opportunity.title}`, {
+    score: scoreBreakdown.totalScore,
+    category: data.category,
+  });
+  await seedChecklistForOpportunity(opportunity.id);
 
   if (scoreBreakdown.totalScore >= 75 && scoreBreakdown.recommendedAction !== "ignore") {
     await prisma.alert.create({
@@ -162,7 +172,7 @@ export async function processOpportunity(data: OpportunityFormData) {
   return opportunity;
 }
 
-export async function getOpportunities(filters?: { status?: SavedLootStatus; minScore?: number }) {
+export async function getOpportunities(filters?: { status?: PipelineStage; minScore?: number }) {
   return prisma.opportunity.findMany({
     where: {
       ...(filters?.minScore
@@ -185,7 +195,7 @@ export type OpportunityWithMatch = Awaited<ReturnType<typeof getOpportunities>>[
 };
 
 export async function getOpportunitiesWithMatches(filters?: {
-  status?: SavedLootStatus;
+  status?: PipelineStage;
   minScore?: number;
 }): Promise<OpportunityWithMatch[]> {
   const [opportunities, profile] = await Promise.all([
@@ -241,16 +251,48 @@ export async function getOpportunityById(id: string) {
       actionSteps: { orderBy: { order: "asc" } },
       savedLoot: true,
       source: true,
+      timelineEvents: { orderBy: { createdAt: "desc" } },
+      reminders: { orderBy: { dueAt: "asc" } },
+      checklistItems: { orderBy: { order: "asc" } },
+      notes: { orderBy: [{ isPinned: "desc" }, { updatedAt: "desc" }] },
+      attachments: { orderBy: { createdAt: "desc" } },
+      tags: true,
+      requiredDocuments: { orderBy: { createdAt: "asc" } },
     },
   });
 }
 
-export async function updateSavedLootStatus(opportunityId: string, status: SavedLootStatus) {
-  return prisma.savedLoot.upsert({
+export async function updatePipelineStage(
+  opportunityId: string,
+  status: PipelineStage,
+  note?: string
+) {
+  const existing = await prisma.savedLoot.findUnique({ where: { opportunityId } });
+  const from = existing?.status ?? "NEW";
+
+  const savedLoot = await prisma.savedLoot.upsert({
     where: { opportunityId },
     create: { opportunityId, status },
     update: { status },
   });
+
+  await recordTimelineEvent(
+    opportunityId,
+    status === "WON" ? "WON" : status === "ARCHIVED" ? "ARCHIVED" : "STATUS_CHANGED",
+    note ?? `Status changed from ${from} to ${status}`,
+    { from, to: status }
+  );
+
+  if (status === "APPLYING") {
+    await recordTimelineEvent(opportunityId, "APPLICATION_SUBMITTED", "Moved to applying stage");
+  }
+
+  return savedLoot;
+}
+
+/** @deprecated use updatePipelineStage */
+export async function updateSavedLootStatus(opportunityId: string, status: PipelineStage) {
+  return updatePipelineStage(opportunityId, status);
 }
 
 export async function getAlerts() {
@@ -268,8 +310,8 @@ export async function getDashboardStats() {
   const [total, highScore, scams, pending] = await Promise.all([
     prisma.opportunity.count(),
     prisma.opportunity.count({ where: { score: { totalScore: { gte: 75 } } } }),
-    prisma.savedLoot.count({ where: { status: "SCAM_BAD_DEAL" } }),
-    prisma.savedLoot.count({ where: { status: { in: ["APPLY", "WORTH_REVIEWING"] } } }),
+    prisma.savedLoot.count({ where: { status: "ARCHIVED" } }),
+    prisma.savedLoot.count({ where: { status: { in: ["APPLYING", "RESEARCHING", "INTERESTED"] } } }),
   ]);
   return { total, highScore, scams, pending };
 }

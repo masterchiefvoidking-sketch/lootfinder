@@ -63,16 +63,51 @@ enum SourceType {
   OTHER
 }
 
-enum SavedLootStatus {
+enum PipelineStage {
   NEW
-  WORTH_REVIEWING
-  APPLY
+  REVIEWED
+  INTERESTED
+  RESEARCHING
+  APPLYING
   WAITING
   WON
   LOST
-  REJECTED
-  IGNORE
-  SCAM_BAD_DEAL
+  ARCHIVED
+}
+
+enum TimelineEventType {
+  CREATED
+  IMPORTED
+  EDITED
+  SCORE_UPDATED
+  RISK_UPDATED
+  STATUS_CHANGED
+  REMINDER_CREATED
+  DOCUMENT_ADDED
+  APPLICATION_SUBMITTED
+  WON
+  ARCHIVED
+  NOTE_ADDED
+  TAG_ADDED
+  CHECKLIST_UPDATED
+  BATCH_ACTION
+}
+
+enum ReminderRecurrence {
+  NONE
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum AttachmentType {
+  PDF
+  DOCX
+  IMAGE
+  CSV
+  ZIP
+  LINK
+  OTHER
 }
 
 enum AlertType {
@@ -276,6 +311,14 @@ model Opportunity {
   actionSteps           ActionStep[]
   savedLoot             SavedLoot?
   alerts                Alert[]
+  timelineEvents        TimelineEvent[]
+  reminders             Reminder[]
+  checklistItems        ChecklistItem[]
+  notes                 OpportunityNote[]
+  attachments           OpportunityAttachment[]
+  tags                  OpportunityTag[]
+  requiredDocuments     RequiredDocument[]
+  estimatedTimeMinutes  Int                 @default(0)
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
 }
@@ -331,13 +374,13 @@ model ActionStep {
 }
 
 model SavedLoot {
-  id            String          @id @default(cuid())
-  opportunityId String          @unique
-  opportunity   Opportunity     @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
-  status        SavedLootStatus @default(NEW)
-  notes         String          @default("")
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
+  id            String        @id @default(cuid())
+  opportunityId String        @unique
+  opportunity   Opportunity   @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  status        PipelineStage @default(NEW)
+  notes         String        @default("")
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 }
 
 model Alert {
@@ -414,4 +457,104 @@ model SavedSearch {
   source        Source?   @relation(fields: [sourceId], references: [id])
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+}
+
+model TimelineEvent {
+  id            String            @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity       @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  type          TimelineEventType
+  description   String
+  metadata      String            @default("{}")
+  createdAt     DateTime          @default(now())
+
+  @@index([opportunityId, createdAt])
+}
+
+model Reminder {
+  id              String             @id @default(cuid())
+  opportunityId   String?
+  opportunity     Opportunity?       @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  title           String
+  dueAt           DateTime
+  recurrence      ReminderRecurrence @default(NONE)
+  isCompleted     Boolean            @default(false)
+  notifyDashboard Boolean            @default(true)
+  notifyEmail     Boolean            @default(false)
+  notifyPush      Boolean            @default(false)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([dueAt, isCompleted])
+  @@index([opportunityId])
+}
+
+model ChecklistItem {
+  id            String      @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  order         Int
+  title         String
+  isCompleted   Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([opportunityId, order])
+}
+
+model OpportunityNote {
+  id            String      @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  content       String
+  isPinned      Boolean     @default(false)
+  isPrivate     Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([opportunityId])
+}
+
+model OpportunityAttachment {
+  id            String         @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity    @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  filename      String
+  mimeType      String         @default("")
+  size          Int            @default(0)
+  storagePath   String         @default("")
+  linkUrl       String?
+  type          AttachmentType @default(OTHER)
+  createdAt     DateTime       @default(now())
+
+  @@index([opportunityId])
+}
+
+model OpportunityTag {
+  id            String      @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  name          String
+
+  @@unique([opportunityId, name])
+  @@index([name])
+}
+
+model RequiredDocument {
+  id            String      @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  name          String
+  isCollected   Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+
+  @@index([opportunityId])
+}
+
+model SavedOpportunityFilter {
+  id        String   @id @default(cuid())
+  name      String
+  filters   String   @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

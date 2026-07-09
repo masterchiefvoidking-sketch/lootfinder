@@ -81,6 +81,35 @@ Legal intake methods (no scraping):
 
 Import flow: **Imported → Needs Review → Approved** (then scored and published to dashboard).
 
+## Command Center
+
+CRM-style operational hub with sidebar navigation, pipeline kanban, calendar, reports, and full opportunity workspaces.
+
+### Routes
+
+| Route | Purpose |
+|-------|---------|
+| `/` | Dashboard with 10 stat widgets, search, filters |
+| `/pipeline` | Drag-and-drop kanban pipeline |
+| `/watchlist` | Reviewed & interested opportunities |
+| `/saved` | Active pipeline opportunities |
+| `/applications` | Applying & waiting |
+| `/missions` | Researching & applying |
+| `/won` | Won loot |
+| `/archived` | Archived opportunities |
+| `/calendar` | Deadlines & reminders |
+| `/reports` | Performance analytics |
+
+### Pipeline Stages
+
+New → Reviewed → Interested → Researching → Applying → Waiting → Won / Lost / Archived
+
+Every stage change creates a timestamped timeline event.
+
+### Opportunity Workspace
+
+Each opportunity detail page includes: mission checklist, notes, attachments, reminders, timeline, related opportunities, and full score/match breakdown.
+
 ## Profile Matching
 
 LootFinder ranks opportunities against your **active profile** using 10 match dimensions:
