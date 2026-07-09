@@ -273,10 +273,16 @@ model OpportunityScore {
   burdenScore     Int
   upfrontScore    Int
   scamScore       Int
-  repeatScore     Int
-  explanation     String
-  assumptions     String      @default("[]")
-  missingData     String      @default("[]")
+  repeatScore           Int
+  locationScore         Int         @default(5)
+  businessRelevanceScore Int        @default(5)
+  riskPenaltyTotal      Int         @default(0)
+  scoreBand             String      @default("")
+  recommendedAction     String      @default("save")
+  explanation           String
+  assumptions           String      @default("[]")
+  missingData           String      @default("[]")
+  auditData             String      @default("{}")
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 }

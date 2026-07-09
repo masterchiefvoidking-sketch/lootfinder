@@ -92,6 +92,7 @@ export function generateActionPlan(input: ActionPlanInput): ActionStepDraft[] {
 }
 
 export function opportunityToScoringInput(opp: {
+  title?: string;
   estimatedValue: number;
   effortLevel: EffortLevel;
   isOfficialSource: boolean;
@@ -107,24 +108,18 @@ export function opportunityToScoringInput(opp: {
   locationLimits: string;
   eligibility: string;
   summary: string;
+  sourceUrl?: string | null;
+  requiresUpfrontFee?: boolean;
+  hasVagueTerms?: boolean;
+  requiresSensitiveInfo?: boolean;
+  hasHiddenSubscription?: boolean;
+  hasLongContract?: boolean;
+  requiresPersonalGuarantee?: boolean;
+  predatoryApr?: boolean;
+  fakeGrantLanguage?: boolean;
+  isDuplicate?: boolean;
 }): ScoringInput {
-  return {
-    estimatedValue: opp.estimatedValue,
-    effortLevel: opp.effortLevel,
-    isOfficialSource: opp.isOfficialSource,
-    hasVerifiedOrg: opp.hasVerifiedOrg,
-    deadline: opp.deadline,
-    competitionLevel: opp.competitionLevel,
-    paperworkBurden: opp.paperworkBurden,
-    contractBurden: opp.contractBurden,
-    upfrontCost: opp.upfrontCost,
-    scamRisk: opp.scamRisk,
-    repeatability: opp.repeatability,
-    category: opp.category,
-    locationLimits: opp.locationLimits,
-    eligibility: opp.eligibility,
-    summary: opp.summary,
-  };
+  return { ...opp };
 }
 
 export function opportunityToRiskInput(opp: {

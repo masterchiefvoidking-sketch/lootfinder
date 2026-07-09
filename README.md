@@ -6,6 +6,20 @@ Personal opportunity-finding system that discovers legal, low-effort value acros
 
 **Find loot → score loot → explain loot → save loot → act on loot.**
 
+## Loot Score
+
+Every opportunity gets a **0–100 score** answering: *"Is this actually worth my time?"*
+
+| Band | Score | Label |
+|------|-------|-------|
+| Legendary | 90–100 | Legendary Loot |
+| Strong | 75–89 | Strong Loot |
+| Maybe | 60–74 | Maybe Worth It |
+| Low | 40–59 | Low Priority |
+| Skip | 0–39 | Skip / Bad Loot |
+
+12 scoring dimensions plus risk penalties. Each score shows band, main reasons, risk warnings, missing info, improvements, and recommended action (Act Now / Save / Ignore).
+
 ## Stack
 
 - Next.js App Router + TypeScript
@@ -72,6 +86,7 @@ Import flow: **Imported → Needs Review → Approved** (then scored and publish
 ```
 src/lib/scoring/   — Loot score engine (pure functions)
 src/lib/risk/      — Risk flag detector (pure functions)
+src/lib/sources/   — CSV parser, newsletter extractor, dedup, validation, connectors
 src/lib/services/  — DB operations + orchestration
 prisma/schema.prisma — Full data model
 ```

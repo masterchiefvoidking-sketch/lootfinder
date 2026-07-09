@@ -12,6 +12,8 @@ async function getProfileForScoring() {
   if (!profile) return undefined;
   return {
     location: profile.location,
+    businessType: profile.businessType,
+    industry: profile.industry,
     maxEffortLevel: profile.maxEffortLevel,
     grantEligibilityTags: parseJsonArray(profile.grantEligibilityTags),
     equipmentNeeds: parseJsonArray(profile.equipmentNeeds),
@@ -57,7 +59,19 @@ export async function processOpportunity(data: OpportunityFormData) {
 
   const profile = await getProfileForScoring();
   const scoreBreakdown = calculateLootScore(
-    opportunityToScoringInput({ ...oppData, summary: data.summary }),
+    opportunityToScoringInput({
+      ...oppData,
+      title: data.title,
+      summary: data.summary,
+      requiresUpfrontFee: data.requiresUpfrontFee,
+      hasVagueTerms: data.hasVagueTerms,
+      requiresSensitiveInfo: data.requiresSensitiveInfo,
+      hasHiddenSubscription: data.hasHiddenSubscription,
+      hasLongContract: data.hasLongContract,
+      requiresPersonalGuarantee: data.requiresPersonalGuarantee,
+      predatoryApr: data.predatoryApr,
+      fakeGrantLanguage: data.fakeGrantLanguage,
+    }),
     profile
   );
   const riskFlags = detectRiskFlags(opportunityToRiskInput({ ...oppData, title: data.title, summary: data.summary }));
@@ -82,15 +96,21 @@ export async function processOpportunity(data: OpportunityFormData) {
           legitimacyScore: scoreBreakdown.legitimacyScore,
           urgencyScore: scoreBreakdown.urgencyScore,
           matchScore: scoreBreakdown.matchScore,
+          locationScore: scoreBreakdown.locationScore,
+          businessRelevanceScore: scoreBreakdown.businessRelevanceScore,
           competitionScore: scoreBreakdown.competitionScore,
           paperworkScore: scoreBreakdown.paperworkScore,
           burdenScore: scoreBreakdown.burdenScore,
           upfrontScore: scoreBreakdown.upfrontScore,
           scamScore: scoreBreakdown.scamScore,
           repeatScore: scoreBreakdown.repeatScore,
+          riskPenaltyTotal: scoreBreakdown.riskPenaltyTotal,
+          scoreBand: scoreBreakdown.scoreBand,
+          recommendedAction: scoreBreakdown.recommendedAction,
           explanation: scoreBreakdown.explanation,
           assumptions: JSON.stringify(scoreBreakdown.assumptions),
           missingData: JSON.stringify(scoreBreakdown.missingData),
+          auditData: JSON.stringify(scoreBreakdown.audit),
         },
       },
       riskFlags: {
@@ -123,7 +143,7 @@ export async function processOpportunity(data: OpportunityFormData) {
     },
   });
 
-  if (scoreBreakdown.totalScore >= 75) {
+  if (scoreBreakdown.totalScore >= 75 && scoreBreakdown.recommendedAction !== "ignore") {
     await prisma.alert.create({
       data: {
         opportunityId: opportunity.id,

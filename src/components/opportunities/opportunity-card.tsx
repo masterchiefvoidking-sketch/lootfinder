@@ -20,6 +20,15 @@ interface OpportunityCardProps {
 
 export function OpportunityCard({ opportunity }: OpportunityCardProps) {
   const score = opportunity.score?.totalScore ?? 0;
+  const band = opportunity.score?.scoreBand || getScoreLabel(score);
+  const topReason = (() => {
+    try {
+      const audit = JSON.parse(opportunity.score?.auditData ?? "{}");
+      return audit.mainReasons?.[0] as string | undefined;
+    } catch {
+      return undefined;
+    }
+  })();
   const hasCriticalRisk = opportunity.riskFlags.some((f) => f.severity === "CRITICAL" || f.severity === "HIGH");
 
   return (
@@ -36,11 +45,15 @@ export function OpportunityCard({ opportunity }: OpportunityCardProps) {
           </div>
           <div className="text-right shrink-0">
             <div className={`text-2xl font-bold ${getScoreColor(score)}`}>{score}</div>
-            <div className="text-xs text-muted-foreground">{getScoreLabel(score)}</div>
+            <div className={`text-xs font-medium ${getScoreColor(score)}`}>{band}</div>
           </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
+        {topReason && (
+          <p className="text-xs text-muted-foreground line-clamp-1">{topReason}</p>
+        )}
+
         <div className="flex flex-wrap gap-1.5">
           <Badge variant="secondary">{CATEGORY_LABELS[opportunity.category]}</Badge>
           <Badge variant="outline">{EFFORT_LABELS[opportunity.effortLevel]} effort</Badge>
