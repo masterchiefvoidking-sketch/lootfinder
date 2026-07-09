@@ -1,0 +1,216 @@
+import { prisma } from "@/lib/prisma";
+import { processOpportunity } from "@/lib/services/opportunity";
+import type { OpportunityFormData } from "@/lib/validations";
+
+const sources = [
+  { name: "SBA.gov", type: "SBA" as const, url: "https://www.sba.gov", isVerified: true },
+  { name: "Grants.gov", type: "GOVERNMENT" as const, url: "https://www.grants.gov", isVerified: true },
+  { name: "Energy Star Rebates", type: "REBATE_PORTAL" as const, url: "https://www.energystar.gov", isVerified: true },
+  { name: "GovDeals", type: "GOVDEALS" as const, url: "https://www.govdeals.com", isVerified: true },
+  { name: "Manual Import", type: "MANUAL_IMPORT" as const, isVerified: false },
+];
+
+const demoOpportunities: OpportunityFormData[] = [
+  {
+    title: "SBA Microloan — Up to $50K",
+    category: "LOANS",
+    summary: "Low-interest SBA-backed microloan for small businesses. Fixed rates, up to 6-year terms through certified lenders.",
+    estimatedValue: 50000,
+    effortLevel: "MEDIUM",
+    deadline: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
+    locationLimits: "Nationwide — US small businesses",
+    eligibility: "Small business owners, startups, sole proprietors with business plan",
+    sourceUrl: "https://www.sba.gov/funding-programs/loans/microloans",
+    recommendedAction: "Contact your local SBA microlender and prepare business financials.",
+    competitionLevel: 5,
+    paperworkBurden: 6,
+    contractBurden: 4,
+    upfrontCost: 0,
+    scamRisk: 1,
+    repeatability: 3,
+    isOfficialSource: true,
+    hasVerifiedOrg: true,
+  },
+  {
+    title: "Federal EV Charger Tax Credit — 30%",
+    category: "TAX_CREDITS",
+    summary: "30% tax credit up to $1,000 for qualified EV charger installation at home or business.",
+    estimatedValue: 1000,
+    effortLevel: "LOW",
+    deadline: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
+    locationLimits: "United States",
+    eligibility: "Property owners installing qualified EV charging equipment",
+    sourceUrl: "https://www.irs.gov/credits-deductions",
+    recommendedAction: "Install qualified charger, save receipts, claim on tax return.",
+    competitionLevel: 3,
+    paperworkBurden: 4,
+    contractBurden: 2,
+    upfrontCost: 0,
+    scamRisk: 1,
+    repeatability: 2,
+    isOfficialSource: true,
+    hasVerifiedOrg: true,
+  },
+  {
+    title: "DeWalt Pro Loyalty — 20% Off Next Purchase",
+    category: "DISCOUNTS",
+    summary: "Registered trade professionals get 20% off one tool purchase through manufacturer loyalty program.",
+    estimatedValue: 200,
+    effortLevel: "MINIMAL",
+    locationLimits: "US and Canada",
+    eligibility: "Licensed contractors and trade professionals",
+    sourceUrl: "https://www.dewalt.com",
+    recommendedAction: "Register trade credentials, apply promo at checkout.",
+    competitionLevel: 2,
+    paperworkBurden: 2,
+    contractBurden: 1,
+    upfrontCost: 0,
+    scamRisk: 1,
+    repeatability: 7,
+    isOfficialSource: true,
+    hasVerifiedOrg: true,
+  },
+  {
+    title: "City Surplus Auction — Used Fleet Trucks",
+    category: "AUCTIONS",
+    summary: "Municipal surplus auction featuring decommissioned fleet vehicles. As-is condition, no warranty.",
+    estimatedValue: 8000,
+    effortLevel: "LOW",
+    deadline: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
+    locationLimits: "Local pickup required — Austin, TX area",
+    eligibility: "Public auction — open to all bidders",
+    sourceUrl: "https://www.govdeals.com",
+    recommendedAction: "Inspect vehicles in person, set max bid, register on GovDeals.",
+    competitionLevel: 6,
+    paperworkBurden: 3,
+    contractBurden: 2,
+    upfrontCost: 0,
+    scamRisk: 2,
+    repeatability: 5,
+    isOfficialSource: true,
+    hasVerifiedOrg: true,
+  },
+  {
+    title: "⚠️ SCAM: Government Grant Processing Fee",
+    category: "GRANTS",
+    summary: "Claims you won a $25,000 federal grant but must pay $299 processing fee to release funds.",
+    estimatedValue: 25000,
+    effortLevel: "MINIMAL",
+    deadline: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
+    locationLimits: "Unspecified",
+    eligibility: "",
+    recommendedAction: "DO NOT PAY. Report as scam.",
+    competitionLevel: 1,
+    paperworkBurden: 1,
+    contractBurden: 1,
+    upfrontCost: 299,
+    scamRisk: 10,
+    repeatability: 1,
+    isOfficialSource: false,
+    hasVerifiedOrg: false,
+    requiresUpfrontFee: true,
+    fakeGrantLanguage: true,
+    hasVagueTerms: true,
+    requiresSensitiveInfo: true,
+  },
+  {
+    title: "Utility Rebate — Heat Pump Installation",
+    category: "REBATES",
+    summary: "Local utility offers $1,500 rebate for qualifying heat pump installation by certified contractor.",
+    estimatedValue: 1500,
+    effortLevel: "MEDIUM",
+    deadline: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
+    locationLimits: "Texas — specific utility service area",
+    eligibility: "Residential customers replacing gas furnace with qualifying heat pump",
+    sourceUrl: "https://example-utility.com/rebates",
+    recommendedAction: "Get quotes from certified installers, submit rebate within 60 days of install.",
+    competitionLevel: 4,
+    paperworkBurden: 5,
+    contractBurden: 3,
+    upfrontCost: 0,
+    scamRisk: 1,
+    repeatability: 2,
+    isOfficialSource: true,
+    hasVerifiedOrg: true,
+  },
+];
+
+async function main() {
+  console.log("Seeding LootFinder database...");
+
+  await prisma.alert.deleteMany();
+  await prisma.actionStep.deleteMany();
+  await prisma.riskFlag.deleteMany();
+  await prisma.opportunityScore.deleteMany();
+  await prisma.savedLoot.deleteMany();
+  await prisma.opportunity.deleteMany();
+  await prisma.searchRun.deleteMany();
+  await prisma.importBatch.deleteMany();
+  await prisma.source.deleteMany();
+  await prisma.userProfile.deleteMany();
+
+  const createdSources = await Promise.all(
+    sources.map((s) =>
+      prisma.source.create({
+        data: {
+          name: s.name,
+          type: s.type,
+          url: s.url ?? null,
+          isVerified: s.isVerified,
+          description: `Demo source: ${s.name}`,
+        },
+      })
+    )
+  );
+
+  const sbaSource = createdSources.find((s) => s.type === "SBA");
+  const govSource = createdSources.find((s) => s.type === "GOVDEALS");
+
+  await prisma.userProfile.create({
+    data: {
+      location: "Austin, Texas",
+      businessType: "General Contractor",
+      industry: "Construction",
+      incomeRange: "RANGE_100K_250K",
+      creditComfort: "MODERATE",
+      willingnessForms: "MEDIUM",
+      businessStage: "GROWING",
+      equipmentNeeds: JSON.stringify(["excavator", "skid steer", "concrete mixer"]),
+      vehicleNeeds: JSON.stringify(["trailer", "work truck"]),
+      homePropertyGoals: "Energy efficiency upgrades",
+      constructionInterests: JSON.stringify(["concrete", "framing", "electrical"]),
+      grantEligibilityTags: JSON.stringify(["small business", "veteran", "minority-owned"]),
+      maxEffortLevel: "MEDIUM",
+    },
+  });
+
+  const enrichedOpportunities = demoOpportunities.map((opp, i) => {
+    if (i === 0 && sbaSource) return { ...opp, sourceId: sbaSource.id };
+    if (i === 3 && govSource) return { ...opp, sourceId: govSource.id };
+    return opp;
+  });
+
+  for (const opp of enrichedOpportunities) {
+    await processOpportunity(opp);
+  }
+
+  await prisma.importBatch.create({
+    data: {
+      filename: "demo-seed.json",
+      itemCount: demoOpportunities.length,
+      notes: "Initial demo seed data",
+      sourceId: createdSources.find((s) => s.type === "MANUAL_IMPORT")?.id,
+    },
+  });
+
+  console.log(`Seeded ${demoOpportunities.length} opportunities, ${createdSources.length} sources, 1 profile.`);
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });
