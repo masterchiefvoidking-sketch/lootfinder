@@ -38,6 +38,7 @@ import {
   savedSearchSchema,
 } from "@/lib/validations";
 import { saveOpportunityFilter } from "@/lib/services/reports";
+import { runOpportunityAnalysis } from "@/lib/services/analyst";
 import {
   toggleChecklistItem,
   addChecklistItem,
@@ -450,4 +451,10 @@ export async function saveFilterAction(name: string, filters: Record<string, unk
   await saveOpportunityFilter(name, filters);
   revalidatePath("/");
   return { success: true };
+}
+
+export async function rerunAnalysisAction(opportunityId: string) {
+  const analysis = await runOpportunityAnalysis(opportunityId);
+  revalidatePath(`/opportunities/${opportunityId}`);
+  return { success: true, analysis };
 }

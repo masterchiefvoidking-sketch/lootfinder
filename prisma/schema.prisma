@@ -110,6 +110,15 @@ enum AttachmentType {
   OTHER
 }
 
+enum AnalystRecommendation {
+  APPLY_NOW
+  RESEARCH_FURTHER
+  WAIT
+  MONITOR
+  COMPARE_ALTERNATIVES
+  SKIP
+}
+
 enum AlertType {
   HIGH_SCORE
   DEADLINE_SOON
@@ -318,6 +327,7 @@ model Opportunity {
   attachments           OpportunityAttachment[]
   tags                  OpportunityTag[]
   requiredDocuments     RequiredDocument[]
+  analyses              OpportunityAnalysis[]
   estimatedTimeMinutes  Int                 @default(0)
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
@@ -557,4 +567,19 @@ model SavedOpportunityFilter {
   filters   String   @default("{}")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model OpportunityAnalysis {
+  id              String                @id @default(cuid())
+  opportunityId   String
+  opportunity     Opportunity           @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  confidenceScore Int
+  recommendation  AnalystRecommendation
+  lootScore       Int                   @default(0)
+  previousLootScore Int?
+  scoreDelta      Int?
+  analysisData    String
+  createdAt       DateTime              @default(now())
+
+  @@index([opportunityId, createdAt])
 }

@@ -133,11 +133,23 @@ LootFinder ranks opportunities against your **active profile** using 10 match di
 
 Dashboard sorts by profile match first, then loot score. Each card shows why it matches and what may not fit.
 
+## AI Opportunity Analyst
+
+Evidence-based analysis (`src/lib/analyst/`) — helps users understand whether to pursue an opportunity without fabricating facts.
+
+- **Executive summary:** type, value, time, confidence, recommendation, next action
+- **Explainability:** positive/negative signals, unknowns, eligibility assumptions, risk factors
+- **Category analyzers:** grant, loan, deal, rebate, auction, contract review
+- **Recommendations:** Apply Now, Research Further, Wait, Monitor, Compare Alternatives, Skip
+- **Comparison:** `/compare?ids=id1,id2` — side-by-side tradeoffs
+- **Analysis history:** stored in `OpportunityAnalysis` with score deltas
+
 ## Architecture
 
 ```
 src/lib/scoring/   — Loot score engine (bands, penalties, ease, audit)
 src/lib/matching/  — Profile match engine (dimensions, labels, explanations)
+src/lib/analyst/   — AI opportunity analyst (confidence, category analyzers, comparison)
 src/lib/risk/      — Risk flag detector (pure functions)
 src/lib/sources/   — CSV parser, newsletter extractor, dedup, validation, connectors
 src/lib/services/  — DB operations + orchestration

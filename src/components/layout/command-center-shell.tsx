@@ -16,6 +16,7 @@ import {
   Target,
   Trophy,
   Eye,
+  GitCompare,
   ClipboardList,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -31,6 +32,7 @@ const sidebarLinks = [
   { href: "/won", label: "Won Loot", icon: Trophy },
   { href: "/archived", label: "Archived", icon: Archive },
   { href: "/calendar", label: "Calendar", icon: Calendar },
+  { href: "/compare", label: "Compare", icon: GitCompare },
   { href: "/reports", label: "Reports", icon: BarChart3 },
   { href: "/sources", label: "Sources", icon: Database },
   { href: "/profile", label: "Settings", icon: Settings },

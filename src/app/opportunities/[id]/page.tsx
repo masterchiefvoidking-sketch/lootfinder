@@ -3,7 +3,9 @@ import Link from "next/link";
 import { getOpportunityById, getOpportunityMatch } from "@/lib/services/opportunity";
 import { getActiveProfile } from "@/lib/services/profile";
 import { getRelatedOpportunities, estimateTimeMinutes } from "@/lib/services/command-center";
+import { getOrRunAnalysis } from "@/lib/services/analyst";
 import { seedChecklistForOpportunity } from "@/lib/services/checklist";
+import { AnalystReport } from "@/components/analyst/analyst-report";
 import { ScoreBreakdown } from "@/components/opportunities/score-breakdown";
 import { MatchBreakdown } from "@/components/opportunities/match-breakdown";
 import { RiskFlags } from "@/components/opportunities/risk-flags";
@@ -39,10 +41,11 @@ export default async function OpportunityDetailPage({
     if (refreshed) Object.assign(opportunity, refreshed);
   }
 
-  const [profileMatch, activeProfile, related] = await Promise.all([
+  const [profileMatch, activeProfile, related, analysis] = await Promise.all([
     getOpportunityMatch(id),
     getActiveProfile(),
     getRelatedOpportunities(id, opportunity.category),
+    getOrRunAnalysis(id),
   ]);
 
   const timeMins = estimateTimeMinutes(opportunity.effortLevel, opportunity.estimatedTimeMinutes);
@@ -146,6 +149,7 @@ export default async function OpportunityDetailPage({
           </Card>
 
           <MissionChecklist opportunityId={id} items={opportunity.checklistItems} />
+          <AnalystReport opportunityId={id} analysis={analysis} />
           <NotesPanel opportunityId={id} notes={opportunity.notes} />
           <AttachmentsPanel opportunityId={id} attachments={opportunity.attachments} />
           <TimelineView events={opportunity.timelineEvents} />
@@ -153,7 +157,15 @@ export default async function OpportunityDetailPage({
 
           {related.length > 0 && (
             <div className="space-y-3">
-              <h2 className="text-lg font-semibold">Related Opportunities</h2>
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-semibold">Related Opportunities</h2>
+                <Link
+                  href={`/compare?ids=${[id, ...related.slice(0, 2).map((r) => r.id)].join(",")}`}
+                  className="text-xs text-primary hover:underline"
+                >
+                  Compare →
+                </Link>
+              </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 {related.map((r) => (
                   <OpportunityCard key={r.id} opportunity={r} compact />
