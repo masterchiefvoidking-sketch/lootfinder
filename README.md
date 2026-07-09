@@ -60,7 +60,7 @@ Open [http://localhost:3000](http://localhost:3000)
 - **Loot Score** — 0–100 weighted scoring with full breakdown
 - **Risk Flags** — Scam & burden detection with explanations
 - **Saved Loot Pipeline** — Track status from New → Won/Lost/Scam
-- **User Profile** — Match opportunities to your situation
+- **User Profile** — Multi-profile matching with fit labels and explanations
 - **Alerts** — High-score and deadline notifications
 - **Audit Layer** — Score assumptions, missing data, and risk explanations
 
@@ -81,10 +81,34 @@ Legal intake methods (no scraping):
 
 Import flow: **Imported → Needs Review → Approved** (then scored and published to dashboard).
 
+## Profile Matching
+
+LootFinder ranks opportunities against your **active profile** using 10 match dimensions:
+
+| Dimension | What it checks |
+|-----------|----------------|
+| Location | Local radius vs opportunity geography |
+| Industry | Business type and industry alignment |
+| Business Stage | Startup, growing, established fit |
+| Eligibility | Grant tags vs eligibility text |
+| Need | Equipment, vehicle, property, home improvement needs |
+| Effort | Preferred vs max effort tolerance |
+| Category | Preferred and excluded categories |
+| Risk Tolerance | Loan comfort vs opportunity risk |
+| Contract Tolerance | Paperwork and contract burden limits |
+| Value Threshold | Minimum estimated value |
+
+**Match labels:** Perfect Fit (90+), Strong Fit (75+), Possible Fit (60+), Weak Fit (40+), Not a Fit.
+
+**Saved profiles:** Personal, Construction Business, Property/Real Estate, Family/Home, Future Company.
+
+Dashboard sorts by profile match first, then loot score. Each card shows why it matches and what may not fit.
+
 ## Architecture
 
 ```
-src/lib/scoring/   — Loot score engine (pure functions)
+src/lib/scoring/   — Loot score engine (bands, penalties, ease, audit)
+src/lib/matching/  — Profile match engine (dimensions, labels, explanations)
 src/lib/risk/      — Risk flag detector (pure functions)
 src/lib/sources/   — CSV parser, newsletter extractor, dedup, validation, connectors
 src/lib/services/  — DB operations + orchestration

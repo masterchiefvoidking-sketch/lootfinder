@@ -2,26 +2,17 @@ import { prisma } from "@/lib/prisma";
 import { calculateLootScore } from "@/lib/scoring";
 import { detectRiskFlags, calculateOverallRiskLevel, isLikelyScam } from "@/lib/risk";
 import { generateActionPlan, opportunityToScoringInput, opportunityToRiskInput } from "@/lib/actions/plan";
-import { parseJsonArray, stringifyJsonArray } from "@/lib/utils";
+import { getActiveProfileForMatching } from "@/lib/services/profile";
+import {
+  calculateProfileMatch,
+  opportunityToMatchingInput,
+  type ProfileMatchResult,
+} from "@/lib/matching";
 import type { OpportunityFormData } from "@/lib/validations";
-import type { ProfileFormData } from "@/lib/validations";
 import type { SavedLootStatus } from "@/generated/prisma/client";
 
 async function getProfileForScoring() {
-  const profile = await prisma.userProfile.findFirst();
-  if (!profile) return undefined;
-  return {
-    location: profile.location,
-    businessType: profile.businessType,
-    industry: profile.industry,
-    maxEffortLevel: profile.maxEffortLevel,
-    grantEligibilityTags: parseJsonArray(profile.grantEligibilityTags),
-    equipmentNeeds: parseJsonArray(profile.equipmentNeeds),
-    vehicleNeeds: parseJsonArray(profile.vehicleNeeds),
-    constructionInterests: parseJsonArray(profile.constructionInterests),
-    creditComfort: profile.creditComfort,
-    willingnessForms: profile.willingnessForms,
-  };
+  return getActiveProfileForMatching();
 }
 
 export async function processOpportunity(data: OpportunityFormData) {
@@ -189,6 +180,58 @@ export async function getOpportunities(filters?: { status?: SavedLootStatus; min
   });
 }
 
+export type OpportunityWithMatch = Awaited<ReturnType<typeof getOpportunities>>[number] & {
+  profileMatch?: ProfileMatchResult;
+};
+
+export async function getOpportunitiesWithMatches(filters?: {
+  status?: SavedLootStatus;
+  minScore?: number;
+}): Promise<OpportunityWithMatch[]> {
+  const [opportunities, profile] = await Promise.all([
+    getOpportunities(filters),
+    getActiveProfileForMatching(),
+  ]);
+
+  const withMatches = opportunities.map((opp) => {
+    if (!profile) return { ...opp, profileMatch: undefined };
+    const profileMatch = calculateProfileMatch(
+      profile,
+      opportunityToMatchingInput({
+        title: opp.title,
+        category: opp.category,
+        summary: opp.summary,
+        estimatedValue: opp.estimatedValue,
+        effortLevel: opp.effortLevel,
+        locationLimits: opp.locationLimits,
+        eligibility: opp.eligibility,
+        paperworkBurden: opp.paperworkBurden,
+        contractBurden: opp.contractBurden,
+        scamRisk: opp.scamRisk,
+        riskLevel: opp.riskLevel,
+        upfrontCost: opp.upfrontCost,
+      })
+    );
+    return { ...opp, profileMatch };
+  });
+
+  return withMatches.sort((a, b) => {
+    const matchA = a.profileMatch?.matchScore ?? 0;
+    const matchB = b.profileMatch?.matchScore ?? 0;
+    if (matchB !== matchA) return matchB - matchA;
+    return (b.score?.totalScore ?? 0) - (a.score?.totalScore ?? 0);
+  });
+}
+
+export async function getOpportunityMatch(opportunityId: string): Promise<ProfileMatchResult | undefined> {
+  const [opp, profile] = await Promise.all([
+    prisma.opportunity.findUnique({ where: { id: opportunityId } }),
+    getActiveProfileForMatching(),
+  ]);
+  if (!opp || !profile) return undefined;
+  return calculateProfileMatch(profile, opportunityToMatchingInput(opp));
+}
+
 export async function getOpportunityById(id: string) {
   return prisma.opportunity.findUnique({
     where: { id },
@@ -208,34 +251,6 @@ export async function updateSavedLootStatus(opportunityId: string, status: Saved
     create: { opportunityId, status },
     update: { status },
   });
-}
-
-export async function upsertProfile(data: ProfileFormData) {
-  const existing = await prisma.userProfile.findFirst();
-  const payload = {
-    location: data.location,
-    businessType: data.businessType ?? "",
-    industry: data.industry ?? "",
-    incomeRange: data.incomeRange ?? null,
-    creditComfort: data.creditComfort ?? "MODERATE",
-    willingnessForms: data.willingnessForms ?? "MEDIUM",
-    businessStage: data.businessStage ?? "STARTUP",
-    equipmentNeeds: stringifyJsonArray(data.equipmentNeeds ?? []),
-    vehicleNeeds: stringifyJsonArray(data.vehicleNeeds ?? []),
-    homePropertyGoals: data.homePropertyGoals ?? "",
-    constructionInterests: stringifyJsonArray(data.constructionInterests ?? []),
-    grantEligibilityTags: stringifyJsonArray(data.grantEligibilityTags ?? []),
-    maxEffortLevel: data.maxEffortLevel ?? "MEDIUM",
-  };
-
-  if (existing) {
-    return prisma.userProfile.update({ where: { id: existing.id }, data: payload });
-  }
-  return prisma.userProfile.create({ data: payload });
-}
-
-export async function getProfile() {
-  return prisma.userProfile.findFirst();
 }
 
 export async function getAlerts() {

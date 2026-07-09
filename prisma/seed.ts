@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { processOpportunity } from "@/lib/services/opportunity";
+import { seedDefaultProfilesIfEmpty } from "@/lib/services/profile";
 import type { OpportunityFormData } from "@/lib/validations";
 
 const sources = [
@@ -174,23 +175,41 @@ async function main() {
   const sbaSource = createdSources.find((s) => s.type === "SBA");
   const govSource = createdSources.find((s) => s.type === "GOVDEALS");
 
-  await prisma.userProfile.create({
-    data: {
-      location: "Austin, Texas",
-      businessType: "General Contractor",
-      industry: "Construction",
-      incomeRange: "RANGE_100K_250K",
-      creditComfort: "MODERATE",
-      willingnessForms: "MEDIUM",
-      businessStage: "GROWING",
-      equipmentNeeds: JSON.stringify(["excavator", "skid steer", "concrete mixer"]),
-      vehicleNeeds: JSON.stringify(["trailer", "work truck"]),
-      homePropertyGoals: "Energy efficiency upgrades",
-      constructionInterests: JSON.stringify(["concrete", "framing", "electrical"]),
-      grantEligibilityTags: JSON.stringify(["small business", "veteran", "minority-owned"]),
-      maxEffortLevel: "MEDIUM",
-    },
+  await seedDefaultProfilesIfEmpty();
+
+  // Enrich construction profile with demo data
+  const constructionProfile = await prisma.userProfile.findFirst({
+    where: { profileType: "CONSTRUCTION_BUSINESS" },
   });
+  if (constructionProfile) {
+    await prisma.userProfile.update({
+      where: { id: constructionProfile.id },
+      data: {
+        location: "Austin, Texas",
+        businessType: "General Contractor",
+        industry: "Construction",
+        incomeRange: "RANGE_100K_250K",
+        creditComfort: "MODERATE",
+        willingnessForms: "MEDIUM",
+        businessStage: "GROWING",
+        equipmentNeeds: JSON.stringify(["excavator", "skid steer", "concrete mixer"]),
+        vehicleNeeds: JSON.stringify(["trailer", "work truck"]),
+        propertyGoals: "Energy efficiency upgrades",
+        homePropertyGoals: "Energy efficiency upgrades",
+        constructionInterests: JSON.stringify(["concrete", "framing", "electrical"]),
+        grantEligibilityTags: JSON.stringify(["small business", "veteran", "minority-owned", "contractor"]),
+        preferredCategories: JSON.stringify(["TOOLS_EQUIPMENT", "LOANS", "GRANTS", "VEHICLES_TRAILERS", "AUCTIONS"]),
+        minimumEstimatedValue: 500,
+        localRadiusMiles: 100,
+        maxEffortLevel: "MEDIUM",
+        isActive: true,
+      },
+    });
+    await prisma.userProfile.updateMany({
+      where: { id: { not: constructionProfile.id } },
+      data: { isActive: false },
+    });
+  }
 
   const enrichedOpportunities = demoOpportunities.map((opp, i) => {
     if (i === 0 && sbaSource) return { ...opp, sourceId: sbaSource.id };
@@ -242,7 +261,7 @@ async function main() {
     },
   });
 
-  console.log(`Seeded ${demoOpportunities.length} opportunities, ${createdSources.length} sources, 1 profile, 1 saved search, 1 review draft.`);
+  console.log(`Seeded ${demoOpportunities.length} opportunities, ${createdSources.length} sources, 5 profiles, 1 saved search, 1 review draft.`);
 }
 
 main()

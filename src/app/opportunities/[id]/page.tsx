@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { getOpportunityById } from "@/lib/services/opportunity";
+import { getOpportunityById, getOpportunityMatch } from "@/lib/services/opportunity";
+import { getActiveProfile } from "@/lib/services/profile";
 import { ScoreBreakdown } from "@/components/opportunities/score-breakdown";
+import { MatchBreakdown } from "@/components/opportunities/match-breakdown";
 import { RiskFlags } from "@/components/opportunities/risk-flags";
 import { StatusSelect } from "@/components/saved-loot/status-select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,7 +21,11 @@ export default async function OpportunityDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const opportunity = await getOpportunityById(id);
+  const [opportunity, profileMatch, activeProfile] = await Promise.all([
+    getOpportunityById(id),
+    getOpportunityMatch(id),
+    getActiveProfile(),
+  ]);
 
   if (!opportunity) notFound();
 
@@ -153,6 +159,12 @@ export default async function OpportunityDetailPage({
         </div>
 
         <div className="space-y-6">
+          {profileMatch && (
+            <MatchBreakdown
+              match={profileMatch}
+              profileName={activeProfile?.name || undefined}
+            />
+          )}
           {opportunity.score && <ScoreBreakdown score={opportunity.score} />}
 
           <Card>

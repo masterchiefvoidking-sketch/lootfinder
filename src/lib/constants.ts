@@ -117,6 +117,22 @@ export const TRUST_LEVEL_LABELS: Record<string, string> = {
   UNVERIFIED: "Unverified",
 };
 
+export const PROFILE_TYPE_LABELS: Record<string, string> = {
+  PERSONAL: "Personal",
+  CONSTRUCTION_BUSINESS: "Construction Business",
+  PROPERTY_REAL_ESTATE: "Property / Real Estate",
+  FAMILY_HOME: "Family / Home",
+  FUTURE_COMPANY: "Future Company",
+};
+
+export const MATCH_LABELS = [
+  "Perfect Fit",
+  "Strong Fit",
+  "Possible Fit",
+  "Weak Fit",
+  "Not a Fit",
+] as const;
+
 export const UPDATE_FREQUENCY_LABELS: Record<string, string> = {
   REALTIME: "Realtime",
   DAILY: "Daily",

@@ -3,6 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { getScoreColor, getScoreLabel } from "@/lib/scoring";
+import { getMatchBadgeVariant, getMatchLabelColor } from "@/lib/matching";
+import type { ProfileMatchResult } from "@/lib/matching";
 import { CATEGORY_LABELS, EFFORT_LABELS, RISK_LABELS, STATUS_LABELS } from "@/lib/constants";
 import { AlertTriangle, ExternalLink, MapPin } from "lucide-react";
 import type { Opportunity, OpportunityScore, RiskFlag, SavedLoot, Source } from "@/generated/prisma/client";
@@ -16,9 +18,10 @@ type OpportunityWithRelations = Opportunity & {
 
 interface OpportunityCardProps {
   opportunity: OpportunityWithRelations;
+  profileMatch?: ProfileMatchResult;
 }
 
-export function OpportunityCard({ opportunity }: OpportunityCardProps) {
+export function OpportunityCard({ opportunity, profileMatch }: OpportunityCardProps) {
   const score = opportunity.score?.totalScore ?? 0;
   const band = opportunity.score?.scoreBand || getScoreLabel(score);
   const topReason = (() => {
@@ -54,8 +57,25 @@ export function OpportunityCard({ opportunity }: OpportunityCardProps) {
           <p className="text-xs text-muted-foreground line-clamp-1">{topReason}</p>
         )}
 
+        {profileMatch && profileMatch.whyMatches[0] && (
+          <p className={`text-xs line-clamp-1 ${getMatchLabelColor(profileMatch.matchLabel)}`}>
+            ✓ {profileMatch.whyMatches[0]}
+          </p>
+        )}
+
+        {profileMatch && profileMatch.whyNotMatches[0] && (
+          <p className="text-xs text-orange-400/80 line-clamp-1">
+            ⚠ {profileMatch.whyNotMatches[0]}
+          </p>
+        )}
+
         <div className="flex flex-wrap gap-1.5">
           <Badge variant="secondary">{CATEGORY_LABELS[opportunity.category]}</Badge>
+          {profileMatch && (
+            <Badge variant={getMatchBadgeVariant(profileMatch.matchLabel)}>
+              {profileMatch.matchLabel}
+            </Badge>
+          )}
           <Badge variant="outline">{EFFORT_LABELS[opportunity.effortLevel]} effort</Badge>
           <Badge variant={opportunity.riskLevel === "LOW" ? "success" : opportunity.riskLevel === "CRITICAL" ? "danger" : "warning"}>
             {RISK_LABELS[opportunity.riskLevel]} risk

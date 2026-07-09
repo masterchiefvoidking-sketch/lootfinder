@@ -124,6 +124,14 @@ enum IncomeRange {
   PREFER_NOT_SAY
 }
 
+enum ProfileType {
+  PERSONAL
+  CONSTRUCTION_BUSINESS
+  PROPERTY_REAL_ESTATE
+  FAMILY_HOME
+  FUTURE_COMPANY
+}
+
 enum CollectionMethod {
   MANUAL
   OFFICIAL_API
@@ -176,18 +184,32 @@ enum ImportStatus {
 
 model UserProfile {
   id                    String         @id @default(cuid())
+  name                  String         @default("")
+  profileType           ProfileType    @default(PERSONAL)
+  isActive              Boolean        @default(false)
   location              String         @default("")
   businessType          String         @default("")
   industry              String         @default("")
-  incomeRange           IncomeRange?
-  creditComfort         CreditComfort  @default(MODERATE)
-  willingnessForms      EffortLevel    @default(MEDIUM)
-  businessStage         BusinessStage  @default(STARTUP)
+  personalInterests     String         @default("[]")
+  businessInterests     String         @default("[]")
   equipmentNeeds        String         @default("[]")
   vehicleNeeds          String         @default("[]")
+  propertyGoals         String         @default("")
+  homeImprovementNeeds  String         @default("[]")
   homePropertyGoals     String         @default("")
   constructionInterests String         @default("[]")
   grantEligibilityTags  String         @default("[]")
+  incomeRange           IncomeRange?
+  creditComfort         CreditComfort  @default(MODERATE)
+  willingnessForms      EffortLevel    @default(MEDIUM)
+  maxPaperworkTolerance EffortLevel    @default(MEDIUM)
+  maxContractTolerance  EffortLevel    @default(MEDIUM)
+  preferredCategories   String         @default("[]")
+  excludedCategories    String         @default("[]")
+  preferredEffortLevel  EffortLevel    @default(MEDIUM)
+  minimumEstimatedValue Float          @default(0)
+  localRadiusMiles      Int            @default(50)
+  businessStage         BusinessStage  @default(STARTUP)
   maxEffortLevel        EffortLevel    @default(MEDIUM)
   createdAt             DateTime       @default(now())
   updatedAt             DateTime       @updatedAt

@@ -8,24 +8,40 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { EFFORT_LEVELS, EFFORT_LABELS } from "@/lib/constants";
+import { CATEGORY_LABELS, EFFORT_LEVELS, EFFORT_LABELS, PROFILE_TYPE_LABELS } from "@/lib/constants";
+
+export interface ProfileFormInitial {
+  id?: string;
+  name: string;
+  profileType: string;
+  location: string;
+  businessType: string;
+  industry: string;
+  personalInterests: string;
+  businessInterests: string;
+  equipmentNeeds: string;
+  vehicleNeeds: string;
+  propertyGoals: string;
+  homeImprovementNeeds: string;
+  homePropertyGoals: string;
+  constructionInterests: string;
+  grantEligibilityTags: string;
+  incomeRange?: string;
+  creditComfort: string;
+  willingnessForms: string;
+  maxPaperworkTolerance: string;
+  maxContractTolerance: string;
+  preferredCategories: string;
+  excludedCategories: string;
+  preferredEffortLevel: string;
+  minimumEstimatedValue: number;
+  localRadiusMiles: number;
+  businessStage: string;
+  maxEffortLevel: string;
+}
 
 interface ProfileFormProps {
-  initial?: {
-    location: string;
-    businessType: string;
-    industry: string;
-    incomeRange?: string;
-    creditComfort: string;
-    willingnessForms: string;
-    businessStage: string;
-    equipmentNeeds: string;
-    vehicleNeeds: string;
-    homePropertyGoals: string;
-    constructionInterests: string;
-    grantEligibilityTags: string;
-    maxEffortLevel: string;
-  };
+  initial?: ProfileFormInitial;
 }
 
 export function ProfileForm({ initial }: ProfileFormProps) {
@@ -41,13 +57,15 @@ export function ProfileForm({ initial }: ProfileFormProps) {
     if (result?.error) {
       setMessage(result.error);
     } else {
-      setMessage("Profile saved. Opportunity scores will update on next add.");
+      setMessage("Profile saved. Dashboard matches will update.");
     }
     setLoading(false);
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      {initial?.id && <input type="hidden" name="profileId" value={initial.id} />}
+
       {message && (
         <div className="rounded-md border border-primary/50 bg-primary/10 px-4 py-2 text-sm text-primary">
           {message}
@@ -56,21 +74,56 @@ export function ProfileForm({ initial }: ProfileFormProps) {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Location & Business</CardTitle>
+          <CardTitle className="text-base">Profile Identity</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="name">Name</Label>
+              <Input id="name" name="name" defaultValue={initial?.name} placeholder="My Construction Profile" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="profileType">Profile Type</Label>
+              <Select id="profileType" name="profileType" defaultValue={initial?.profileType ?? "PERSONAL"}>
+                {Object.entries(PROFILE_TYPE_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
           <div className="space-y-2">
             <Label htmlFor="location">Location *</Label>
             <Input id="location" name="location" required defaultValue={initial?.location} placeholder="City, State" />
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="localRadiusMiles">Local Radius (miles)</Label>
+            <Input
+              id="localRadiusMiles"
+              name="localRadiusMiles"
+              type="number"
+              min={0}
+              max={500}
+              defaultValue={initial?.localRadiusMiles ?? 50}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Business & Industry</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="businessType">Business Type</Label>
-              <Input id="businessType" name="businessType" defaultValue={initial?.businessType} placeholder="e.g. General Contractor" />
+              <Input id="businessType" name="businessType" defaultValue={initial?.businessType} placeholder="General Contractor" />
             </div>
             <div className="space-y-2">
               <Label htmlFor="industry">Industry</Label>
-              <Input id="industry" name="industry" defaultValue={initial?.industry} placeholder="e.g. Construction" />
+              <Input id="industry" name="industry" defaultValue={initial?.industry} placeholder="Construction" />
             </div>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -95,17 +148,61 @@ export function ProfileForm({ initial }: ProfileFormProps) {
               </Select>
             </div>
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="personalInterests">Personal Interests (comma-separated)</Label>
+            <Input id="personalInterests" name="personalInterests" defaultValue={initial?.personalInterests} placeholder="solar, EV charging" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="businessInterests">Business Interests (comma-separated)</Label>
+            <Input id="businessInterests" name="businessInterests" defaultValue={initial?.businessInterests} placeholder="commercial construction, government contracts" />
+          </div>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Preferences & Comfort</CardTitle>
+          <CardTitle className="text-base">Needs & Goals</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="equipmentNeeds">Equipment Needs (comma-separated)</Label>
+            <Input id="equipmentNeeds" name="equipmentNeeds" defaultValue={initial?.equipmentNeeds} placeholder="excavator, skid steer" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="vehicleNeeds">Vehicle Needs (comma-separated)</Label>
+            <Input id="vehicleNeeds" name="vehicleNeeds" defaultValue={initial?.vehicleNeeds} placeholder="trailer, work truck" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="propertyGoals">Property Goals</Label>
+            <Textarea id="propertyGoals" name="propertyGoals" defaultValue={initial?.propertyGoals} rows={2} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="homePropertyGoals">Additional Property Notes</Label>
+            <Textarea id="homePropertyGoals" name="homePropertyGoals" defaultValue={initial?.homePropertyGoals} rows={2} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="homeImprovementNeeds">Home Improvement Needs (comma-separated)</Label>
+            <Input id="homeImprovementNeeds" name="homeImprovementNeeds" defaultValue={initial?.homeImprovementNeeds} placeholder="HVAC, insulation, heat pump" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="constructionInterests">Construction Interests (comma-separated)</Label>
+            <Input id="constructionInterests" name="constructionInterests" defaultValue={initial?.constructionInterests} placeholder="concrete, framing" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="grantEligibilityTags">Grant Eligibility Tags (comma-separated)</Label>
+            <Input id="grantEligibilityTags" name="grantEligibilityTags" defaultValue={initial?.grantEligibilityTags} placeholder="small business, veteran" />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Comfort & Tolerance</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="creditComfort">Credit Comfort</Label>
+              <Label htmlFor="creditComfort">Loan Comfort Level</Label>
               <Select id="creditComfort" name="creditComfort" defaultValue={initial?.creditComfort ?? "MODERATE"}>
                 <option value="AVOID_DEBT">Avoid Debt</option>
                 <option value="LOW">Low</option>
@@ -124,43 +221,88 @@ export function ProfileForm({ initial }: ProfileFormProps) {
               </Select>
             </div>
           </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="maxPaperworkTolerance">Max Paperwork Tolerance</Label>
+              <Select id="maxPaperworkTolerance" name="maxPaperworkTolerance" defaultValue={initial?.maxPaperworkTolerance ?? "MEDIUM"}>
+                {EFFORT_LEVELS.map((e) => (
+                  <option key={e} value={e}>
+                    {EFFORT_LABELS[e]}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="maxContractTolerance">Max Contract Tolerance</Label>
+              <Select id="maxContractTolerance" name="maxContractTolerance" defaultValue={initial?.maxContractTolerance ?? "MEDIUM"}>
+                {EFFORT_LEVELS.map((e) => (
+                  <option key={e} value={e}>
+                    {EFFORT_LABELS[e]}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="preferredEffortLevel">Preferred Effort Level</Label>
+              <Select id="preferredEffortLevel" name="preferredEffortLevel" defaultValue={initial?.preferredEffortLevel ?? "MEDIUM"}>
+                {EFFORT_LEVELS.map((e) => (
+                  <option key={e} value={e}>
+                    {EFFORT_LABELS[e]}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="maxEffortLevel">Maximum Effort Level</Label>
+              <Select id="maxEffortLevel" name="maxEffortLevel" defaultValue={initial?.maxEffortLevel ?? "MEDIUM"}>
+                {EFFORT_LEVELS.map((e) => (
+                  <option key={e} value={e}>
+                    {EFFORT_LABELS[e]}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
           <div className="space-y-2">
-            <Label htmlFor="maxEffortLevel">Maximum Effort Level</Label>
-            <Select id="maxEffortLevel" name="maxEffortLevel" defaultValue={initial?.maxEffortLevel ?? "MEDIUM"}>
-              {EFFORT_LEVELS.map((e) => (
-                <option key={e} value={e}>
-                  {EFFORT_LABELS[e]}
-                </option>
-              ))}
-            </Select>
+            <Label htmlFor="minimumEstimatedValue">Minimum Estimated Value ($)</Label>
+            <Input
+              id="minimumEstimatedValue"
+              name="minimumEstimatedValue"
+              type="number"
+              min={0}
+              defaultValue={initial?.minimumEstimatedValue ?? 0}
+            />
           </div>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Interests & Needs</CardTitle>
+          <CardTitle className="text-base">Opportunity Preferences</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="equipmentNeeds">Equipment Needs (comma-separated)</Label>
-            <Input id="equipmentNeeds" name="equipmentNeeds" defaultValue={initial?.equipmentNeeds} placeholder="excavator, skid steer" />
+            <Label htmlFor="preferredCategories">Preferred Categories (comma-separated keys)</Label>
+            <Input
+              id="preferredCategories"
+              name="preferredCategories"
+              defaultValue={initial?.preferredCategories}
+              placeholder="GRANTS, LOANS, REBATES"
+            />
+            <p className="text-xs text-muted-foreground">
+              Options: {Object.keys(CATEGORY_LABELS).join(", ")}
+            </p>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="vehicleNeeds">Vehicle Needs (comma-separated)</Label>
-            <Input id="vehicleNeeds" name="vehicleNeeds" defaultValue={initial?.vehicleNeeds} placeholder="trailer, work truck" />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="constructionInterests">Construction Interests (comma-separated)</Label>
-            <Input id="constructionInterests" name="constructionInterests" defaultValue={initial?.constructionInterests} placeholder="concrete, framing" />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="grantEligibilityTags">Grant Eligibility Tags (comma-separated)</Label>
-            <Input id="grantEligibilityTags" name="grantEligibilityTags" defaultValue={initial?.grantEligibilityTags} placeholder="small business, veteran" />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="homePropertyGoals">Home/Property Goals</Label>
-            <Textarea id="homePropertyGoals" name="homePropertyGoals" defaultValue={initial?.homePropertyGoals} rows={2} />
+            <Label htmlFor="excludedCategories">Excluded Categories (comma-separated keys)</Label>
+            <Input
+              id="excludedCategories"
+              name="excludedCategories"
+              defaultValue={initial?.excludedCategories}
+              placeholder="AUCTIONS, LIQUIDATION"
+            />
           </div>
         </CardContent>
       </Card>

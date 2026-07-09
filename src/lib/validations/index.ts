@@ -51,20 +51,81 @@ export const importOpportunitySchema = z.object({
 });
 
 export const profileSchema = z.object({
+  name: z.string().optional(),
+  profileType: z
+    .enum([
+      "PERSONAL",
+      "CONSTRUCTION_BUSINESS",
+      "PROPERTY_REAL_ESTATE",
+      "FAMILY_HOME",
+      "FUTURE_COMPANY",
+    ])
+    .optional(),
   location: z.string().min(1, "Location is required"),
   businessType: z.string().optional(),
   industry: z.string().optional(),
+  personalInterests: z.array(z.string()).optional(),
+  businessInterests: z.array(z.string()).optional(),
+  equipmentNeeds: z.array(z.string()).optional(),
+  vehicleNeeds: z.array(z.string()).optional(),
+  propertyGoals: z.string().optional(),
+  homeImprovementNeeds: z.array(z.string()).optional(),
+  homePropertyGoals: z.string().optional(),
+  constructionInterests: z.array(z.string()).optional(),
+  grantEligibilityTags: z.array(z.string()).optional(),
   incomeRange: z
     .enum(["UNDER_50K", "RANGE_50K_100K", "RANGE_100K_250K", "OVER_250K", "PREFER_NOT_SAY"])
     .optional(),
   creditComfort: z.enum(["AVOID_DEBT", "LOW", "MODERATE", "COMFORTABLE"]).optional(),
   willingnessForms: z.enum(["MINIMAL", "LOW", "MEDIUM", "HIGH", "EXTREME"]).optional(),
+  maxPaperworkTolerance: z.enum(["MINIMAL", "LOW", "MEDIUM", "HIGH", "EXTREME"]).optional(),
+  maxContractTolerance: z.enum(["MINIMAL", "LOW", "MEDIUM", "HIGH", "EXTREME"]).optional(),
+  preferredCategories: z
+    .array(
+      z.enum([
+        "GRANTS",
+        "LOANS",
+        "REBATES",
+        "FREEBIES",
+        "MARKETPLACE_DEALS",
+        "AUCTIONS",
+        "LIQUIDATION",
+        "CONTRACTOR_SUPPLIES",
+        "BUSINESS_FUNDING",
+        "LOCAL_PROGRAMS",
+        "TAX_CREDITS",
+        "DISCOUNTS",
+        "TOOLS_EQUIPMENT",
+        "VEHICLES_TRAILERS",
+        "HOUSING_PROPERTY",
+      ])
+    )
+    .optional(),
+  excludedCategories: z
+    .array(
+      z.enum([
+        "GRANTS",
+        "LOANS",
+        "REBATES",
+        "FREEBIES",
+        "MARKETPLACE_DEALS",
+        "AUCTIONS",
+        "LIQUIDATION",
+        "CONTRACTOR_SUPPLIES",
+        "BUSINESS_FUNDING",
+        "LOCAL_PROGRAMS",
+        "TAX_CREDITS",
+        "DISCOUNTS",
+        "TOOLS_EQUIPMENT",
+        "VEHICLES_TRAILERS",
+        "HOUSING_PROPERTY",
+      ])
+    )
+    .optional(),
+  preferredEffortLevel: z.enum(["MINIMAL", "LOW", "MEDIUM", "HIGH", "EXTREME"]).optional(),
+  minimumEstimatedValue: z.coerce.number().min(0).optional(),
+  localRadiusMiles: z.coerce.number().min(0).max(500).optional(),
   businessStage: z.enum(["IDEA", "STARTUP", "GROWING", "ESTABLISHED", "SOLO"]).optional(),
-  equipmentNeeds: z.array(z.string()).optional(),
-  vehicleNeeds: z.array(z.string()).optional(),
-  homePropertyGoals: z.string().optional(),
-  constructionInterests: z.array(z.string()).optional(),
-  grantEligibilityTags: z.array(z.string()).optional(),
   maxEffortLevel: z.enum(["MINIMAL", "LOW", "MEDIUM", "HIGH", "EXTREME"]).optional(),
 });
 

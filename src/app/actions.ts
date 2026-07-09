@@ -5,9 +5,15 @@ import { redirect } from "next/navigation";
 import {
   processOpportunity,
   updateSavedLootStatus,
-  upsertProfile,
   markAlertRead,
 } from "@/lib/services/opportunity";
+import {
+  upsertProfile,
+  createProfile,
+  setActiveProfile,
+  deleteProfile,
+  getAllProfiles,
+} from "@/lib/services/profile";
 import {
   createImportDraft,
   createImportBatch,
@@ -57,18 +63,28 @@ export async function updateStatusAction(opportunityId: string, status: string) 
 
 export async function saveProfileAction(formData: FormData) {
   const raw = Object.fromEntries(formData.entries());
+  const profileId = formData.get("profileId");
   const arrayFields = [
     "equipmentNeeds",
     "vehicleNeeds",
     "constructionInterests",
     "grantEligibilityTags",
+    "personalInterests",
+    "businessInterests",
+    "homeImprovementNeeds",
+    "preferredCategories",
+    "excludedCategories",
   ] as const;
 
   const data: Record<string, unknown> = { ...raw };
   for (const field of arrayFields) {
     const value = formData.get(field);
     if (typeof value === "string" && value) {
-      data[field] = value.split(",").map((s) => s.trim()).filter(Boolean);
+      if (field === "preferredCategories" || field === "excludedCategories") {
+        data[field] = value.split(",").map((s) => s.trim()).filter(Boolean);
+      } else {
+        data[field] = value.split(",").map((s) => s.trim()).filter(Boolean);
+      }
     }
   }
 
@@ -77,7 +93,42 @@ export async function saveProfileAction(formData: FormData) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
-  await upsertProfile(parsed.data);
+  await upsertProfile(parsed.data, typeof profileId === "string" ? profileId : undefined);
+  revalidatePath("/profile");
+  revalidatePath("/");
+  return { success: true };
+}
+
+export async function createProfileAction(formData: FormData) {
+  const profileType = formData.get("profileType");
+  if (typeof profileType !== "string") return { error: "Profile type required" };
+
+  const template = {
+    name: formData.get("name")?.toString() || "New Profile",
+    profileType,
+    location: "United States",
+  };
+
+  const parsed = profileSchema.safeParse(template);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  const profiles = await getAllProfiles();
+  const profile = await createProfile(parsed.data, profiles.length === 0);
+  revalidatePath("/profile");
+  return { success: true, profileId: profile.id };
+}
+
+export async function setActiveProfileAction(profileId: string) {
+  await setActiveProfile(profileId);
+  revalidatePath("/profile");
+  revalidatePath("/");
+  return { success: true };
+}
+
+export async function deleteProfileAction(profileId: string) {
+  await deleteProfile(profileId);
   revalidatePath("/profile");
   revalidatePath("/");
   return { success: true };
