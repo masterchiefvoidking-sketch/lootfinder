@@ -165,6 +165,110 @@ enum GoalType {
   CUSTOM
 }
 
+enum ScheduleInterval {
+  MANUAL_ONLY
+  DAILY
+  WEEKLY
+  MONTHLY
+  CUSTOM
+}
+
+enum AllowedCheckMethod {
+  OFFICIAL_API
+  RSS_FEED
+  CSV_DOWNLOAD
+  EMAIL_NEWSLETTER
+  MANUAL_REMINDER
+  BROWSER_PASTE
+  SAVED_SEARCH_URL
+}
+
+enum AutomationRuleTrigger {
+  SCORE_ABOVE
+  SCORE_BELOW
+  DEADLINE_WITHIN_DAYS
+  SCAM_RISK_HIGH
+  CATEGORY_MATCH
+  EFFORT_ABOVE_TOLERANCE
+  SOURCE_TRUST_LOW
+  LEGENDARY_LOOT
+  RISK_DISCOVERED
+  DUPLICATE_FOUND
+}
+
+enum AutomationActionType {
+  ADD_WATCHLIST
+  MARK_URGENT
+  ARCHIVE
+  LOWER_PRIORITY
+  REQUIRE_REVIEW
+  CREATE_REMINDER
+  NOTIFY
+  ADD_TAG
+}
+
+enum NotificationType {
+  HIGH_VALUE_FOUND
+  LEGENDARY_LOOT
+  DEADLINE_SOON
+  RISK_DISCOVERED
+  SCORE_IMPROVED
+  SCORE_DROPPED
+  DUPLICATE_FOUND
+  SOURCE_NEEDS_REVIEW
+  FOLLOW_UP_DUE
+}
+
+enum ApprovalType {
+  APPLY
+  SUBMIT_FORM
+  CONTACT_LENDER
+  SHARE_PII
+  ACCEPT_LOAN
+  PURCHASE
+  BID
+  SIGN_CONTRACT
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum ReminderType {
+  APPLICATION_DEADLINE
+  REBATE_SUBMISSION
+  AUCTION_ENDING
+  GRANT_OPENING
+  LOAN_EXPIRATION
+  FOLLOW_UP
+  DOCUMENT_COLLECTION
+  SOURCE_REVIEW
+  CUSTOM
+}
+
+enum ScoreRefreshReason {
+  DEADLINE_CHANGED
+  RISK_ADDED
+  SOURCE_TRUST_CHANGED
+  PROFILE_CHANGED
+  DUPLICATE_FOUND
+  VALUE_CHANGED
+  ELIGIBILITY_CHANGED
+  PRICE_CHANGED
+  AGED
+  MANUAL
+}
+
+enum AutomationRunStatus {
+  SUCCESS
+  PARTIAL
+  FAILED
+  BLOCKED
+}
+
 enum AlertType {
   HIGH_SCORE
   DEADLINE_SOON
@@ -328,6 +432,7 @@ model Source {
   importBatches            ImportBatch[]
   importDrafts           ImportDraft[]
   savedSearches          SavedSearch[]
+  scheduledChecks        ScheduledCheck[]
 }
 
 model Opportunity {
@@ -377,6 +482,10 @@ model Opportunity {
   interactionEvents     InteractionEvent[]
   outcomes              OpportunityOutcome[]
   recommendationFeedback RecommendationFeedback[]
+  scoreHistory           ScoreHistory[]
+  notifications          Notification[]
+  automationEvents       AutomationEvent[]
+  approvalRequests       ApprovalRequest[]
   estimatedTimeMinutes  Int                 @default(0)
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
@@ -537,6 +646,9 @@ model Reminder {
   title           String
   dueAt           DateTime
   recurrence      ReminderRecurrence @default(NONE)
+  reminderType    ReminderType       @default(CUSTOM)
+  daysBefore      Int?
+  isAutomated     Boolean            @default(false)
   isCompleted     Boolean            @default(false)
   notifyDashboard Boolean            @default(true)
   notifyEmail     Boolean            @default(false)
@@ -711,4 +823,127 @@ model IntelligenceGoal {
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+model AutomationSettings {
+  id                      String   @id @default("default")
+  automationEnabled       Boolean  @default(true)
+  deadlineReminderDays    String   @default("[7,3,1,0]")
+  notificationCooldownMin Int      @default(60)
+  suppressDuplicates      Boolean  @default(true)
+  updatedAt               DateTime @updatedAt
+}
+
+model AutomationRule {
+  id          String                @id @default(cuid())
+  name        String
+  description String                @default("")
+  trigger     AutomationRuleTrigger
+  triggerValue String               @default("")
+  action      AutomationActionType
+  actionValue String                @default("")
+  isActive    Boolean               @default(true)
+  priority    Int                   @default(0)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  @@index([isActive, priority])
+}
+
+model AutomationRun {
+  id          String              @id @default(cuid())
+  name        String
+  status      AutomationRunStatus @default(SUCCESS)
+  trigger     String              @default("")
+  summary     String              @default("")
+  eventCount  Int                 @default(0)
+  startedAt   DateTime            @default(now())
+  completedAt DateTime?
+  events      AutomationEvent[]
+
+  @@index([startedAt])
+}
+
+model AutomationEvent {
+  id              String           @id @default(cuid())
+  runId           String?
+  run             AutomationRun?   @relation(fields: [runId], references: [id], onDelete: SetNull)
+  automationName  String
+  trigger         String
+  action          String
+  opportunityId   String?
+  opportunity     Opportunity?     @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  previousValue   String           @default("")
+  newValue        String           @default("")
+  success         Boolean          @default(true)
+  blocked         Boolean          @default(false)
+  explanation     String           @default("")
+  createdAt       DateTime         @default(now())
+
+  @@index([createdAt])
+  @@index([opportunityId])
+}
+
+model Notification {
+  id            String           @id @default(cuid())
+  type          NotificationType
+  title         String
+  message       String
+  opportunityId String?
+  opportunity   Opportunity?     @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  sourceId      String?
+  isRead        Boolean          @default(false)
+  isSuppressed  Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+
+  @@index([isRead, createdAt])
+  @@index([type])
+}
+
+model ScheduledCheck {
+  id              String            @id @default(cuid())
+  sourceId        String
+  source          Source            @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  interval        ScheduleInterval  @default(WEEKLY)
+  checkMethod     AllowedCheckMethod
+  customDays      Int?
+  isActive        Boolean           @default(true)
+  lastCheckedAt   DateTime?
+  nextCheckAt     DateTime?
+  notes           String            @default("")
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([nextCheckAt, isActive])
+  @@index([sourceId])
+}
+
+model ScoreHistory {
+  id            String             @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity        @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  previousScore Int
+  newScore      Int
+  reason        ScoreRefreshReason
+  explanation   String             @default("")
+  createdAt     DateTime           @default(now())
+
+  @@index([opportunityId, createdAt])
+}
+
+model ApprovalRequest {
+  id            String         @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity    @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  type          ApprovalType
+  title         String
+  description   String         @default("")
+  status        ApprovalStatus @default(PENDING)
+  preparedData  String         @default("{}")
+  resolvedAt    DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([status])
+  @@index([opportunityId])
 }

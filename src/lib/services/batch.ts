@@ -4,9 +4,7 @@ import { updatePipelineStage } from "./opportunity";
 import { recordTimelineEvent } from "./timeline";
 import { setTags } from "./notes";
 import { createReminder, offsetDueDate } from "./reminders";
-import { calculateLootScore } from "@/lib/scoring";
-import { opportunityToScoringInput } from "@/lib/actions/plan";
-import { getActiveProfileForMatching } from "./profile";
+import { refreshOpportunityScore } from "./automation";
 
 export async function batchUpdateStage(ids: string[], status: PipelineStage) {
   const results = [];
@@ -26,49 +24,10 @@ export async function batchDelete(ids: string[]) {
 }
 
 export async function batchRescore(ids: string[]) {
-  const profile = await getActiveProfileForMatching();
   const updated = [];
   for (const id of ids) {
-    const opp = await prisma.opportunity.findUnique({ where: { id } });
-    if (!opp) continue;
-    const breakdown = calculateLootScore(opportunityToScoringInput(opp), profile);
-    await prisma.opportunityScore.upsert({
-      where: { opportunityId: id },
-      create: {
-        opportunityId: id,
-        totalScore: breakdown.totalScore,
-        valueScore: breakdown.valueScore,
-        easeScore: breakdown.easeScore,
-        legitimacyScore: breakdown.legitimacyScore,
-        urgencyScore: breakdown.urgencyScore,
-        matchScore: breakdown.matchScore,
-        locationScore: breakdown.locationScore,
-        businessRelevanceScore: breakdown.businessRelevanceScore,
-        competitionScore: breakdown.competitionScore,
-        paperworkScore: breakdown.paperworkScore,
-        burdenScore: breakdown.burdenScore,
-        upfrontScore: breakdown.upfrontScore,
-        scamScore: breakdown.scamScore,
-        repeatScore: breakdown.repeatScore,
-        riskPenaltyTotal: breakdown.riskPenaltyTotal,
-        scoreBand: breakdown.scoreBand,
-        recommendedAction: breakdown.recommendedAction,
-        explanation: breakdown.explanation,
-        assumptions: JSON.stringify(breakdown.assumptions),
-        missingData: JSON.stringify(breakdown.missingData),
-        auditData: JSON.stringify(breakdown.audit),
-      },
-      update: {
-        totalScore: breakdown.totalScore,
-        valueScore: breakdown.valueScore,
-        easeScore: breakdown.easeScore,
-        scoreBand: breakdown.scoreBand,
-        explanation: breakdown.explanation,
-        auditData: JSON.stringify(breakdown.audit),
-      },
-    });
-    await recordTimelineEvent(id, "SCORE_UPDATED", `Re-scored to ${breakdown.totalScore}/100`);
-    updated.push(id);
+    const result = await refreshOpportunityScore(id, "MANUAL");
+    if (result) updated.push(id);
   }
   return updated;
 }

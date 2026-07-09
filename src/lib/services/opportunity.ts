@@ -14,6 +14,11 @@ import { EFFORT_TIME_MINUTES } from "@/lib/command-center/constants";
 import { recordTimelineEvent } from "@/lib/services/timeline";
 import { seedChecklistForOpportunity } from "@/lib/services/checklist";
 import { recordInteraction } from "@/lib/services/intelligence";
+import {
+  scheduleDeadlineReminders,
+  generateStageFollowUps,
+  runRulesForOpportunity,
+} from "@/lib/services/automation";
 
 async function getProfileForScoring() {
   return getActiveProfileForMatching();
@@ -170,6 +175,9 @@ export async function processOpportunity(data: OpportunityFormData) {
     }
   }
 
+  await scheduleDeadlineReminders(opportunity.id);
+  await runRulesForOpportunity(opportunity.id);
+
   return opportunity;
 }
 
@@ -300,6 +308,9 @@ export async function updatePipelineStage(
   if (status === "ARCHIVED") {
     await recordInteraction("DISMISSED", { opportunityId });
   }
+
+  await generateStageFollowUps(opportunityId, status);
+  await runRulesForOpportunity(opportunityId);
 
   return savedLoot;
 }

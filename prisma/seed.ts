@@ -273,6 +273,11 @@ async function main() {
     create: { id: "default" },
     update: {},
   });
+  await prisma.automationSettings.upsert({
+    where: { id: "default" },
+    create: { id: "default" },
+    update: {},
+  });
 }
 
 main()

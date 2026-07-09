@@ -55,6 +55,17 @@ import {
 } from "@/lib/services/intelligence";
 import type { FeedbackRating, GoalType, OutcomeType } from "@/generated/prisma/client";
 import {
+  createAutomationRule,
+  toggleAutomationRule,
+  deleteAutomationRule,
+  createScheduledCheck,
+  runAutomationCycle,
+  markNotificationRead,
+  resolveApprovalRequest,
+  updateAutomationSettings,
+} from "@/lib/services/automation";
+import type { AutomationRuleTrigger, AutomationActionType, ScheduleInterval, AllowedCheckMethod } from "@/generated/prisma/client";
+import {
   toggleChecklistItem,
   addChecklistItem,
   deleteChecklistItem,
@@ -552,5 +563,94 @@ export async function createGoalAction(goalType: string, title: string) {
 export async function deleteGoalAction(id: string) {
   await deleteGoal(id);
   revalidatePath("/intelligence");
+  return { success: true };
+}
+
+function revalidateAutomations() {
+  revalidatePath("/automations");
+  revalidatePath("/automations/rules");
+  revalidatePath("/automations/checks");
+  revalidatePath("/automations/notifications");
+  revalidatePath("/automations/logs");
+  revalidatePath("/automations/approvals");
+  revalidatePath("/automations/reminders");
+}
+
+export async function createAutomationRuleAction(data: {
+  name: string;
+  trigger: string;
+  triggerValue?: string;
+  action: string;
+  actionValue?: string;
+}) {
+  await createAutomationRule({
+    name: data.name,
+    trigger: data.trigger as AutomationRuleTrigger,
+    triggerValue: data.triggerValue,
+    action: data.action as AutomationActionType,
+    actionValue: data.actionValue,
+  });
+  revalidateAutomations();
+  return { success: true };
+}
+
+export async function toggleAutomationRuleAction(id: string, isActive: boolean) {
+  await toggleAutomationRule(id, isActive);
+  revalidateAutomations();
+  return { success: true };
+}
+
+export async function deleteAutomationRuleAction(id: string) {
+  await deleteAutomationRule(id);
+  revalidateAutomations();
+  return { success: true };
+}
+
+export async function createScheduledCheckAction(data: {
+  sourceId: string;
+  interval: string;
+  checkMethod: string;
+  customDays?: number;
+}) {
+  try {
+    await createScheduledCheck({
+      sourceId: data.sourceId,
+      interval: data.interval as ScheduleInterval,
+      checkMethod: data.checkMethod as AllowedCheckMethod,
+      customDays: data.customDays,
+    });
+    revalidateAutomations();
+    return { success: true };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Failed to create scheduled check" };
+  }
+}
+
+export async function runAutomationCycleAction() {
+  const result = await runAutomationCycle();
+  revalidateAutomations();
+  return { success: true, result };
+}
+
+export async function markNotificationReadAction(id: string) {
+  await markNotificationRead(id);
+  revalidatePath("/automations/notifications");
+  return { success: true };
+}
+
+export async function resolveApprovalAction(id: string, status: "APPROVED" | "REJECTED") {
+  await resolveApprovalRequest(id, status);
+  revalidateAutomations();
+  return { success: true };
+}
+
+export async function updateAutomationSettingsAction(data: {
+  automationEnabled?: boolean;
+  deadlineReminderDays?: number[];
+  notificationCooldownMin?: number;
+  suppressDuplicates?: boolean;
+}) {
+  await updateAutomationSettings(data);
+  revalidateAutomations();
   return { success: true };
 }
