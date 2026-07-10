@@ -24,12 +24,14 @@ import {
   Store,
   Layers,
   FolderLock,
+  FolderKanban,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const sidebarLinks = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/discover", label: "Discover", icon: Compass },
+  { href: "/projects", label: "Projects", icon: FolderKanban },
   { href: "/opportunities/new", label: "New Opportunities", icon: Plus },
   { href: "/watchlist", label: "Watchlist", icon: Eye },
   { href: "/saved", label: "Saved Loot", icon: FolderOpen },

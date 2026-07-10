@@ -516,7 +516,97 @@ enum ProjectType {
   RENTAL_PROPERTY
   CONSTRUCTION
   WORKFORCE_TRAINING
+  HOME_ADDITION
+  RETAIL_LOCATION
+  PRODUCT_LAUNCH
+  INVESTMENT_PROPERTY
   CUSTOM
+}
+
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+  ARCHIVED
+}
+
+enum ProjectTaskStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  WAITING
+  COMPLETED
+  BLOCKED
+}
+
+enum ProjectTaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum ProjectOpportunityLinkStatus {
+  SUGGESTED
+  ADDED
+  APPLIED
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
+enum ProjectRiskSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum ProjectMilestoneType {
+  FUNDING
+  APPLICATION
+  PURCHASE
+  PERMIT
+  INSPECTION
+  COMPLETION
+  CUSTOM
+}
+
+enum BudgetLineCategory {
+  ESTIMATED_COST
+  CONFIRMED_COST
+  QUOTE
+  DEPOSIT
+  FINANCING
+  GRANT
+  REBATE
+  TAX_CREDIT
+  OUT_OF_POCKET
+  CONTINGENCY
+}
+
+enum ProjectActivityType {
+  CREATED
+  UPDATED
+  TASK_COMPLETED
+  OPPORTUNITY_LINKED
+  DOCUMENT_ADDED
+  BUDGET_UPDATED
+  RISK_ADDED
+  MILESTONE_REACHED
+  STATUS_CHANGED
+  COMMENT
+}
+
+enum ProjectReportType {
+  SUMMARY
+  BUDGET
+  FUNDING
+  OPPORTUNITY
+  RISK
+  TASK
+  TIMELINE
 }
 
 enum ProjectPriority {
@@ -1011,6 +1101,8 @@ model Opportunity {
   feedItems              FeedItem[]
   collectionMemberships  CollectionMembership[]
   searchRecommendations  SearchRecommendation[]
+  projectOpportunities   ProjectOpportunity[]
+  projectTasks           ProjectTask[]
   estimatedTimeMinutes  Int                 @default(0)
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
@@ -1808,6 +1900,7 @@ model Listing {
   purchases            Purchase[]
   travelEstimates      TravelEstimate[]
   alerts               PriceAlert[]
+  projectPurchases     ProjectPurchase[]
 
   @@index([category, status, price])
   @@index([dealRating, confidenceScore])
@@ -2015,18 +2108,23 @@ model Project {
   projectType           ProjectType     @default(CUSTOM)
   description           String          @default("")
   estimatedBudget       Float           @default(0)
+  confirmedBudget       Float           @default(0)
   location              String          @default("")
   isBusiness            Boolean         @default(false)
   industry              String          @default("")
   timeline              String          @default("")
   currentFunding        Float           @default(0)
   targetCompletionDate  DateTime?
+  actualCompletionDate  DateTime?
+  estimatedROI          Float           @default(0)
+  projectNotes          String          @default("")
   priority              ProjectPriority @default(MEDIUM)
-  status                String          @default("planning")
+  status                ProjectStatus   @default(PLANNING)
   confidenceScore       Float           @default(50)
   createdAt             DateTime        @default(now())
   updatedAt             DateTime        @updatedAt
   budgets               ProjectBudget[]
+  budgetLines           ProjectBudgetLine[]
   fundingSources        FundingSource[]
   stacks                FundingStack[]
   compatibilityChecks   CompatibilityCheck[]
@@ -2035,6 +2133,13 @@ model Project {
   roadmaps              FundingRoadmap[]
   snapshots             BudgetSnapshot[]
   vaultDocuments        VaultDocument[]
+  tasks                 ProjectTask[]
+  milestones            ProjectMilestone[]
+  risks                 ProjectRisk[]
+  projectOpportunities  ProjectOpportunity[]
+  purchases             ProjectPurchase[]
+  activities            ProjectActivity[]
+  reports               ProjectReport[]
 
   @@index([profileId, status])
   @@index([projectType])
@@ -2160,6 +2265,7 @@ model ProjectDocument {
   dueDate     DateTime?
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
+  tasks       ProjectTask[]
 
   @@index([projectId, isCompleted])
 }
@@ -2555,4 +2661,138 @@ model SearchHistory {
 
   @@index([profileId, createdAt])
   @@index([profileId, action])
+}
+
+model ProjectBudgetLine {
+  id              String           @id @default(cuid())
+  projectId       String
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  category        BudgetLineCategory
+  title           String
+  estimatedAmount Float            @default(0)
+  confirmedAmount Float            @default(0)
+  notes           String           @default("")
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([projectId, category])
+}
+
+model ProjectTask {
+  id              String              @id @default(cuid())
+  projectId       String
+  project         Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title           String
+  description     String              @default("")
+  dueDate         DateTime?
+  priority        ProjectTaskPriority @default(MEDIUM)
+  status          ProjectTaskStatus   @default(NOT_STARTED)
+  assignedProfileId String?
+  opportunityId   String?
+  opportunity     Opportunity?        @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  projectDocumentId String?
+  projectDocument ProjectDocument?    @relation(fields: [projectDocumentId], references: [id], onDelete: SetNull)
+  vaultDocumentId String?
+  sortOrder       Int                 @default(0)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([projectId, status])
+  @@index([projectId, dueDate])
+}
+
+model ProjectMilestone {
+  id            String               @id @default(cuid())
+  projectId     String
+  project       Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title         String
+  description   String               @default("")
+  milestoneType ProjectMilestoneType @default(CUSTOM)
+  targetDate    DateTime?
+  actualDate    DateTime?
+  isCompleted   Boolean              @default(false)
+  sortOrder     Int                  @default(0)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  @@index([projectId, sortOrder])
+}
+
+model ProjectRisk {
+  id          String              @id @default(cuid())
+  projectId   String
+  project     Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String
+  description String              @default("")
+  riskType    String              @default("custom")
+  severity    ProjectRiskSeverity @default(MEDIUM)
+  mitigation  String              @default("")
+  isResolved  Boolean             @default(false)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([projectId, isResolved])
+}
+
+model ProjectOpportunity {
+  id               String                     @id @default(cuid())
+  projectId        String
+  project          Project                    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  opportunityId    String
+  opportunity      Opportunity                @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  status           ProjectOpportunityLinkStatus @default(SUGGESTED)
+  contributedValue Float                      @default(0)
+  notes            String                     @default("")
+  createdAt        DateTime                   @default(now())
+  updatedAt        DateTime                   @updatedAt
+
+  @@unique([projectId, opportunityId])
+  @@index([projectId, status])
+}
+
+model ProjectPurchase {
+  id                 String   @id @default(cuid())
+  projectId          String
+  project            Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  item               String
+  estimatedCost      Float    @default(0)
+  confirmedCost      Float    @default(0)
+  selectedVendor     String   @default("")
+  alternativeVendors String   @default("[]")
+  listingId          String?
+  listing            Listing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  warranty           String   @default("")
+  deliveryDate       DateTime?
+  installationDate   DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([projectId])
+}
+
+model ProjectActivity {
+  id           String              @id @default(cuid())
+  projectId    String
+  project      Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  activityType ProjectActivityType
+  title        String
+  description  String              @default("")
+  metadata     String              @default("{}")
+  createdAt    DateTime            @default(now())
+
+  @@index([projectId, createdAt])
+}
+
+model ProjectReport {
+  id         String            @id @default(cuid())
+  projectId  String
+  project    Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  reportType ProjectReportType
+  title      String
+  content    String            @default("{}")
+  format     String            @default("JSON")
+  filePath   String            @default("")
+  createdAt  DateTime          @default(now())
+
+  @@index([projectId, reportType])
 }

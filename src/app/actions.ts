@@ -100,7 +100,13 @@ import {
   deleteSearchHistory,
   recordResultInteraction,
 } from "@/lib/services/discovery";
-import type { SavedSearchPriority } from "@/generated/prisma/client";
+import {
+  createPlannerProject,
+  linkOpportunityToPlanner,
+  updateProjectTask,
+  generatePlannerReport,
+} from "@/lib/services/planner";
+import type { SavedSearchPriority, ProjectType, ProjectReportType } from "@/generated/prisma/client";
 import type { DiscoveryMethod, SourceIntelligenceCategory } from "@/generated/prisma/client";
 import {
   toggleChecklistItem,
@@ -991,4 +997,52 @@ export async function recordSearchInteractionAction(
   await recordResultInteraction(opportunityId, action, query);
   revalidateDiscover();
   return { success: true };
+}
+
+function revalidateProjects() {
+  revalidatePath("/projects");
+}
+
+export async function createPlannerProjectAction(data: {
+  name: string;
+  projectType: string;
+  description?: string;
+  estimatedBudget: number;
+  location?: string;
+  targetCompletionDate?: string;
+}) {
+  const project = await createPlannerProject({
+    name: data.name,
+    projectType: data.projectType as ProjectType,
+    description: data.description,
+    estimatedBudget: data.estimatedBudget,
+    location: data.location,
+    targetCompletionDate: data.targetCompletionDate ? new Date(data.targetCompletionDate) : undefined,
+  });
+  revalidateProjects();
+  return { success: true, projectId: project.id };
+}
+
+export async function linkOpportunityToProjectAction(projectId: string, opportunityId: string) {
+  const result = await linkOpportunityToPlanner(projectId, opportunityId, "ADDED");
+  if ("error" in result) return { error: result.error };
+  revalidatePath(`/projects/${projectId}`);
+  revalidateProjects();
+  return { success: true };
+}
+
+export async function completeProjectTaskAction(taskId: string, projectId: string) {
+  await updateProjectTask(taskId, { status: "COMPLETED" });
+  revalidatePath(`/projects/${projectId}`);
+  return { success: true };
+}
+
+export async function generateProjectReportAction(
+  projectId: string,
+  reportType: ProjectReportType,
+  format: "csv" | "text" | "json" = "csv"
+) {
+  const result = await generatePlannerReport(projectId, reportType, format);
+  if ("error" in result) return { error: result.error };
+  return { success: true, content: result.content };
 }
