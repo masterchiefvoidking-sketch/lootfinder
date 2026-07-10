@@ -26,6 +26,7 @@ import {
   FolderLock,
   FolderKanban,
   Network,
+  Plug,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -51,6 +52,7 @@ const sidebarLinks = [
   { href: "/vault", label: "Vault", icon: FolderLock },
   { href: "/automations", label: "Automations", icon: Bot },
   { href: "/reports", label: "Reports", icon: BarChart3 },
+  { href: "/integrations", label: "Integrations", icon: Plug },
   { href: "/sources", label: "Sources", icon: Database },
   { href: "/profile", label: "Settings", icon: Settings },
 ];

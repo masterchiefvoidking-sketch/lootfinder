@@ -983,6 +983,9 @@ model UserProfile {
   executiveDashboards   ExecutiveDashboard[]
   executiveNotifications ExecutiveNotification[]
   dashboardLayouts      DashboardLayout[]
+  connectors            Connector[]
+  connectorCredentials  ConnectorCredential[]
+  connectorPermissions  ConnectorPermission[]
 }
 
 model Source {
@@ -3210,4 +3213,302 @@ model ExecutiveMetric {
   recordedAt DateTime @default(now())
 
   @@index([metricKey, period, recordedAt])
+}
+
+// --- Connectors & Integration Hub ---
+
+enum IntegrationCategory {
+  PRODUCTIVITY
+  EMAIL
+  CLOUD_STORAGE
+  ACCOUNTING
+  BANKING
+  MARKETPLACE
+  GOVERNMENT
+  FILE_IMPORT
+}
+
+enum ConnectorAuthMethod {
+  NONE
+  OAUTH2
+  API_KEY
+  LOCAL_FOLDER
+  SERVICE_ACCOUNT
+}
+
+enum SyncDirection {
+  INBOUND
+  OUTBOUND
+  BIDIRECTIONAL
+}
+
+enum ConnectorSyncFrequency {
+  MANUAL
+  HOURLY
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum HubConnectorStatus {
+  ACTIVE
+  INACTIVE
+  ERROR
+  REVOKED
+  PENDING_AUTH
+  DISABLED
+}
+
+enum PermissionScope {
+  READ_CALENDAR
+  WRITE_CALENDAR
+  READ_EMAIL
+  READ_EMAIL_LABELS
+  READ_FILES
+  WRITE_FILES
+  READ_TRANSACTIONS
+  READ_ACCOUNTING
+  READ_MARKETPLACE
+  IMPORT_DATA
+  EXPORT_DATA
+}
+
+enum ConnectorSyncStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  PARTIAL
+  CANCELLED
+}
+
+enum ImportJobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+  PARTIAL
+  CANCELLED
+}
+
+enum ConnectorActivityType {
+  CONNECTION_CREATED
+  PERMISSION_GRANTED
+  PERMISSION_REVOKED
+  SYNC_STARTED
+  SYNC_COMPLETED
+  SYNC_FAILED
+  IMPORT_COMPLETED
+  IMPORT_FAILED
+  CONNECTOR_DISABLED
+  CONNECTOR_ENABLED
+  CREDENTIAL_ROTATED
+  CONFLICT_DETECTED
+  DATA_DELETED
+  RECONNECTED
+}
+
+enum SyncConflictResolution {
+  PENDING
+  KEEP_LOCAL
+  KEEP_REMOTE
+  MERGE
+  SKIP
+}
+
+model Connector {
+  id                 String                 @id @default(cuid())
+  profileId          String?
+  profile            UserProfile?           @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  registryId         String                 @default("")
+  name               String
+  version            String                 @default("1.0.0")
+  provider           String
+  category           IntegrationCategory
+  authMethod         ConnectorAuthMethod    @default(NONE)
+  permissions        String                 @default("[]")
+  supportedFeatures  String                 @default("[]")
+  syncDirection      SyncDirection          @default(INBOUND)
+  syncFrequency      ConnectorSyncFrequency @default(MANUAL)
+  status             HubConnectorStatus     @default(INACTIVE)
+  lastSyncAt         DateTime?
+  lastError          String                 @default("")
+  healthScore        Int                    @default(100)
+  config             String                 @default("{}")
+  isReadOnly         Boolean                @default(true)
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  credentials        ConnectorCredential[]
+  connectorPermissions ConnectorPermission[]
+  syncs              ConnectorSync[]
+  activities         ConnectorActivity[]
+  healthRecords      ConnectorHealth[]
+  importJobs         ImportJob[]
+  mappingRules       MappingRule[]
+
+  @@index([profileId, status])
+  @@index([registryId])
+  @@index([category])
+}
+
+model ConnectorCredential {
+  id              String   @id @default(cuid())
+  connectorId     String
+  connector       Connector @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+  profileId       String?
+  profile         UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  encryptedToken  String   @default("")
+  refreshToken    String   @default("")
+  tokenExpiresAt  DateTime?
+  keyFingerprint  String   @default("")
+  lastRotatedAt   DateTime?
+  isRevoked       Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([connectorId])
+  @@index([profileId])
+}
+
+model ConnectorPermission {
+  id          String          @id @default(cuid())
+  connectorId String
+  connector   Connector       @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+  profileId   String?
+  profile     UserProfile?      @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  scope       PermissionScope
+  granted     Boolean         @default(true)
+  grantedAt   DateTime        @default(now())
+  revokedAt   DateTime?
+  explanation String          @default("")
+
+  @@unique([connectorId, scope])
+  @@index([profileId, granted])
+}
+
+model ConnectorSync {
+  id              String              @id @default(cuid())
+  connectorId     String
+  connector       Connector           @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+  status          ConnectorSyncStatus @default(PENDING)
+  syncType        String              @default("incremental")
+  recordsFound    Int                 @default(0)
+  recordsImported Int                 @default(0)
+  recordsSkipped  Int                 @default(0)
+  recordsFailed   Int                 @default(0)
+  errorMessage    String              @default("")
+  startedAt       DateTime?
+  completedAt     DateTime?
+  latencyMs       Int?
+  createdAt       DateTime            @default(now())
+  conflicts       SyncConflict[]
+  importRecords   ImportRecord[]
+
+  @@index([connectorId, createdAt])
+  @@index([status])
+}
+
+model ConnectorActivity {
+  id          String                @id @default(cuid())
+  connectorId String?
+  connector   Connector?            @relation(fields: [connectorId], references: [id], onDelete: SetNull)
+  profileId   String?
+  activityType ConnectorActivityType
+  title       String
+  description String                @default("")
+  metadata    String                @default("{}")
+  createdAt   DateTime              @default(now())
+
+  @@index([connectorId, createdAt])
+  @@index([activityType, createdAt])
+}
+
+model ConnectorHealth {
+  id                  String   @id @default(cuid())
+  connectorId         String
+  connector           Connector @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+  status              String   @default("healthy")
+  uptimePercent       Float    @default(100)
+  authFailures        Int      @default(0)
+  expiredTokens       Int      @default(0)
+  apiErrors           Int      @default(0)
+  importFailures      Int      @default(0)
+  syncLatencyMs       Int      @default(0)
+  dataFreshnessHours  Float    @default(0)
+  recordedAt          DateTime @default(now())
+
+  @@index([connectorId, recordedAt])
+}
+
+model ImportJob {
+  id            String          @id @default(cuid())
+  connectorId   String?
+  connector     Connector?      @relation(fields: [connectorId], references: [id], onDelete: SetNull)
+  profileId     String?
+  fileName      String          @default("")
+  fileType      String          @default("")
+  fileSize      Int             @default(0)
+  status        ImportJobStatus @default(QUEUED)
+  totalRecords  Int             @default(0)
+  processedRecords Int          @default(0)
+  failedRecords Int             @default(0)
+  errorMessage  String          @default("")
+  startedAt     DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime        @default(now())
+  records       ImportRecord[]
+
+  @@index([connectorId, status])
+  @@index([profileId, createdAt])
+}
+
+model ImportRecord {
+  id            String   @id @default(cuid())
+  jobId         String
+  job           ImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  syncId        String?
+  sync          ConnectorSync? @relation(fields: [syncId], references: [id], onDelete: SetNull)
+  externalId    String   @default("")
+  recordType    String   @default("")
+  title         String   @default("")
+  rawData       String   @default("{}")
+  mappedType    String   @default("")
+  mappedId      String   @default("")
+  isDuplicate   Boolean  @default(false)
+  isImported    Boolean  @default(false)
+  errorMessage  String   @default("")
+  createdAt     DateTime @default(now())
+
+  @@index([jobId])
+  @@index([syncId])
+  @@index([externalId, recordType])
+}
+
+model MappingRule {
+  id            String   @id @default(cuid())
+  connectorId   String
+  connector     Connector @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+  sourceField   String
+  targetType    String
+  targetField   String
+  transform     String   @default("")
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  @@index([connectorId, isActive])
+}
+
+model SyncConflict {
+  id            String                 @id @default(cuid())
+  syncId        String
+  sync          ConnectorSync          @relation(fields: [syncId], references: [id], onDelete: Cascade)
+  externalId    String                 @default("")
+  recordType    String                 @default("")
+  localData     String                 @default("{}")
+  remoteData    String                 @default("{}")
+  resolution    SyncConflictResolution @default(PENDING)
+  resolvedAt    DateTime?
+  createdAt     DateTime               @default(now())
+
+  @@index([syncId, resolution])
 }

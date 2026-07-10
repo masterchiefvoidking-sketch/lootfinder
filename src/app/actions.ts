@@ -1080,3 +1080,40 @@ export async function saveEccWidgetLayoutAction(layout: string) {
   revalidatePath("/");
   return { success: true };
 }
+
+export async function connectIntegrationAction(registryId: string) {
+  const { connectIntegration } = await import("@/lib/services/connectors");
+  await connectIntegration(registryId);
+  revalidatePath("/integrations");
+  revalidatePath("/integrations/permissions");
+  return { success: true };
+}
+
+export async function revokeIntegrationAction(connectorId: string) {
+  const { revokeIntegration } = await import("@/lib/services/connectors");
+  await revokeIntegration(connectorId);
+  revalidatePath("/integrations");
+  revalidatePath("/integrations/permissions");
+  return { success: true };
+}
+
+export async function runConnectorSyncAction(connectorId: string) {
+  const { runConnectorSync } = await import("@/lib/services/connectors");
+  const result = await runConnectorSync(connectorId, "manual");
+  revalidatePath("/integrations");
+  revalidatePath(`/integrations/${connectorId}`);
+  return { success: true, result };
+}
+
+export async function processFileImportAction(fileName: string, content: string) {
+  const { processFileImportJob } = await import("@/lib/services/connectors");
+  try {
+    const result = await processFileImportJob(fileName, content);
+    revalidatePath("/integrations");
+    revalidatePath("/integrations/import");
+    revalidatePath("/sources/review");
+    return { success: true, ...result };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Import failed" };
+  }
+}
