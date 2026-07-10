@@ -400,6 +400,109 @@ enum TimelinePeriod {
   LIFETIME
 }
 
+enum ListingCategory {
+  CONSUMER_GOODS
+  TOOLS
+  CONSTRUCTION_EQUIPMENT
+  VEHICLES
+  TRAILERS
+  FURNITURE
+  ELECTRONICS
+  COLLECTIBLES
+  HOME_IMPROVEMENT
+  APPLIANCES
+  OUTDOOR_EQUIPMENT
+  BUSINESS_EQUIPMENT
+  OFFICE_FURNITURE
+  INDUSTRIAL_EQUIPMENT
+  BUILDING_MATERIALS
+  MUSICAL_INSTRUMENTS
+  PHOTOGRAPHY_EQUIPMENT
+  SPORTS_EQUIPMENT
+  FARM_EQUIPMENT
+  RESTAURANT_EQUIPMENT
+}
+
+enum ListingCondition {
+  NEW
+  LIKE_NEW
+  GOOD
+  FAIR
+  POOR
+  FOR_PARTS
+  UNKNOWN
+}
+
+enum DealRating {
+  LEGENDARY
+  EXCELLENT
+  GOOD
+  FAIR
+  OVERPRICED
+  UNKNOWN
+}
+
+enum MarketplaceListingStatus {
+  ACTIVE
+  EXPIRED
+  SOLD
+  REMOVED
+  UNKNOWN
+}
+
+enum SavedListingStatus {
+  WATCHING
+  INTERESTED
+  CONTACTED
+  OFFER_MADE
+  PURCHASED
+  PASSED
+  EXPIRED
+  SOLD
+  ARCHIVED
+}
+
+enum SellerType {
+  INDIVIDUAL
+  DEALER
+  BUSINESS
+  UNKNOWN
+}
+
+enum PriceAlertType {
+  PRICE_DROP
+  NEW_MATCH
+  LISTING_UPDATED
+  RARE_ITEM
+  SAVINGS_THRESHOLD
+  EXPIRING_SOON
+  CUSTOM
+}
+
+enum WishlistUrgency {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum PickupShipping {
+  PICKUP_ONLY
+  SHIPPING_AVAILABLE
+  BOTH
+  UNKNOWN
+}
+
+enum ListingHistoryEventType {
+  CREATED
+  PRICE_CHANGED
+  STATUS_CHANGED
+  UPDATED
+  EXPIRED
+  SOLD
+  REMOVED
+  RE_ESTIMATED
+}
+
 enum SourceHistoryEventType {
   ADDED
   REMOVED
@@ -602,6 +705,9 @@ model UserProfile {
   achievements          Achievement[]
   portfolioSnapshots    PortfolioSnapshot[]
   roiHistory            ROIHistory[]
+  wishlists             Wishlist[]
+  marketplacePurchases  Purchase[]
+  listingAnalytics      ListingAnalytics[]
 }
 
 model Source {
@@ -658,6 +764,7 @@ model Source {
   recommendations        SourceRecommendation[]
   verifications          SourceVerification[]
   healthSnapshots        SourceHealth[]
+  listings               Listing[]
 }
 
 model Opportunity {
@@ -1467,4 +1574,247 @@ model PortfolioSnapshot {
   createdAt       DateTime    @default(now())
 
   @@index([profileId, period, createdAt])
+}
+
+model Listing {
+  id                   String                   @id @default(cuid())
+  title                String
+  description          String                   @default("")
+  category             ListingCategory
+  price                Float
+  estimatedMarketValue Float                    @default(0)
+  estimatedSavings     Float                    @default(0)
+  seller               String                   @default("")
+  sellerType           SellerType               @default(UNKNOWN)
+  location             String                   @default("")
+  latitude             Float?
+  longitude            Float?
+  distanceMiles        Float?
+  listingDate          DateTime                 @default(now())
+  expiresAt            DateTime?
+  condition            ListingCondition         @default(UNKNOWN)
+  brand                String                   @default("")
+  model                String                   @default("")
+  serialNumber         String?
+  ageYears             Int?
+  accessories          String                   @default("[]")
+  pickupShipping       PickupShipping           @default(UNKNOWN)
+  negotiable           Boolean                  @default(false)
+  listingUrl           String?
+  sourceId             String?
+  source               Source?                  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  status               MarketplaceListingStatus @default(ACTIVE)
+  dealRating           DealRating               @default(UNKNOWN)
+  confidenceScore      Float                    @default(0)
+  ratingExplanation    String                   @default("")
+  normalizedTitle      String                   @default("")
+  importMethod         String                   @default("manual")
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+  photos               ListingPhoto[]
+  history              ListingHistory[]
+  priceEstimates       PriceEstimate[]
+  comparables          ComparableItem[]
+  savedBy              SavedListing[]
+  notes                ListingNote[]
+  purchases            Purchase[]
+  travelEstimates      TravelEstimate[]
+  alerts               PriceAlert[]
+
+  @@index([category, status, price])
+  @@index([dealRating, confidenceScore])
+  @@index([distanceMiles])
+  @@index([estimatedSavings])
+  @@index([listingDate])
+  @@index([normalizedTitle])
+  @@index([brand, model])
+  @@index([status, createdAt])
+}
+
+model ListingPhoto {
+  id        String   @id @default(cuid())
+  listingId String
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  url       String
+  caption   String   @default("")
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([listingId])
+}
+
+model ListingHistory {
+  id            String                  @id @default(cuid())
+  listingId     String
+  listing       Listing                 @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  eventType     ListingHistoryEventType
+  field         String                  @default("")
+  previousValue String                  @default("")
+  newValue      String                  @default("")
+  explanation   String                  @default("")
+  createdAt     DateTime                @default(now())
+
+  @@index([listingId, createdAt])
+}
+
+model PriceEstimate {
+  id              String   @id @default(cuid())
+  listingId       String
+  listing         Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  estimatedValue  Float
+  confidenceScore Float    @default(0)
+  method          String   @default("heuristic")
+  factors         String   @default("[]")
+  retailPrice     Float?
+  verifiedSale    Float?
+  isVerified      Boolean  @default(false)
+  notes           String   @default("")
+  createdAt       DateTime @default(now())
+
+  @@index([listingId, createdAt])
+}
+
+model ComparableItem {
+  id            String           @id @default(cuid())
+  listingId     String
+  listing       Listing          @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  title         String
+  price         Float
+  source        String           @default("")
+  condition     ListingCondition @default(UNKNOWN)
+  url           String?
+  distanceMiles Float?
+  soldDate      DateTime?
+  isVerified    Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+
+  @@index([listingId])
+}
+
+model Wishlist {
+  id                String           @id @default(cuid())
+  profileId         String?
+  profile           UserProfile?     @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  name              String
+  keywords          String           @default("[]")
+  categories        String           @default("[]")
+  targetPrice       Float?
+  maxDistanceMiles  Float?
+  preferredBrands   String           @default("[]")
+  minCondition      ListingCondition @default(UNKNOWN)
+  urgency           WishlistUrgency  @default(MEDIUM)
+  notifyOnMatch     Boolean          @default(true)
+  notifyOnPriceDrop Boolean          @default(true)
+  savingsThreshold  Float?
+  isActive          Boolean          @default(true)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  alerts            PriceAlert[]
+
+  @@index([profileId, isActive])
+}
+
+model PriceAlert {
+  id          String         @id @default(cuid())
+  profileId   String?
+  wishlistId  String?
+  wishlist    Wishlist?      @relation(fields: [wishlistId], references: [id], onDelete: SetNull)
+  listingId   String?
+  listing     Listing?       @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  alertType   PriceAlertType
+  title       String
+  message     String         @default("")
+  threshold   Float?
+  isRead      Boolean        @default(false)
+  isTriggered Boolean        @default(false)
+  triggeredAt DateTime?
+  createdAt   DateTime       @default(now())
+
+  @@index([profileId, isRead])
+  @@index([listingId])
+  @@index([wishlistId])
+}
+
+model SavedListing {
+  id        String             @id @default(cuid())
+  listingId String
+  listing   Listing            @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  profileId String?
+  status    SavedListingStatus @default(WATCHING)
+  notes     String             @default("")
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  @@unique([listingId, profileId])
+  @@index([profileId, status])
+}
+
+model ListingNote {
+  id        String   @id @default(cuid())
+  listingId String
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  profileId String?
+  noteType  String   @default("general")
+  content   String
+  isPrivate Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([listingId])
+}
+
+model Purchase {
+  id                    String       @id @default(cuid())
+  listingId             String
+  listing               Listing      @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  profileId             String?
+  profile               UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  purchasePrice         Float
+  travelCost            Float        @default(0)
+  taxes                 Float        @default(0)
+  fees                  Float        @default(0)
+  repairs               Float        @default(0)
+  totalCost             Float        @default(0)
+  marketValueAtPurchase Float        @default(0)
+  margin                Float?
+  isResale              Boolean      @default(false)
+  purchaseDate          DateTime     @default(now())
+  notes                 String       @default("")
+  createdAt             DateTime     @default(now())
+
+  @@index([profileId, purchaseDate])
+  @@index([listingId])
+}
+
+model TravelEstimate {
+  id              String   @id @default(cuid())
+  listingId       String
+  listing         Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  distanceMiles   Float
+  drivingMinutes  Float?
+  fuelCost        Float    @default(0)
+  timeCost        Float    @default(0)
+  totalTravelCost Float    @default(0)
+  costPerMile     Float    @default(0.67)
+  isEstimate      Boolean  @default(true)
+  createdAt       DateTime @default(now())
+
+  @@index([listingId])
+}
+
+model ListingAnalytics {
+  id                   String       @id @default(cuid())
+  profileId            String?
+  profile              UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  averageSavings       Float        @default(0)
+  averagePurchasePrice Float        @default(0)
+  favoriteCategories   String       @default("[]")
+  favoriteBrands       String       @default("[]")
+  averageDistanceMiles Float        @default(0)
+  totalPurchases       Int          @default(0)
+  bestSearchTerms      String       @default("[]")
+  snapshotData         String       @default("{}")
+  createdAt            DateTime     @default(now())
+
+  @@index([profileId, createdAt])
 }

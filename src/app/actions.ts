@@ -78,6 +78,12 @@ import {
   generateWealthExport,
   refreshWealthSnapshot,
 } from "@/lib/services/wealth";
+import {
+  saveListing,
+  createWishlist,
+  markAlertRead as markPriceAlertRead,
+  addListingNote,
+} from "@/lib/services/marketplace";
 import type { DiscoveryMethod, SourceIntelligenceCategory } from "@/generated/prisma/client";
 import {
   toggleChecklistItem,
@@ -787,5 +793,52 @@ export async function recordSavingsAction(data: {
 export async function refreshWealthSnapshotAction() {
   await refreshWealthSnapshot();
   revalidateWealth();
+  return { success: true };
+}
+
+function revalidateMarketplace() {
+  revalidatePath("/marketplace");
+  revalidatePath("/marketplace/wishlist");
+  revalidatePath("/marketplace/compare");
+  revalidatePath("/marketplace/alerts");
+}
+
+export async function saveListingAction(listingId: string) {
+  await saveListing(listingId);
+  revalidateMarketplace();
+  return { success: true };
+}
+
+export async function createWishlistAction(data: {
+  name: string;
+  keywords?: string[];
+  categories?: string[];
+  targetPrice?: number;
+  maxDistanceMiles?: number;
+  preferredBrands?: string[];
+  savingsThreshold?: number;
+}) {
+  await createWishlist({
+    name: data.name,
+    keywords: data.keywords,
+    categories: data.categories as Parameters<typeof createWishlist>[0]["categories"],
+    targetPrice: data.targetPrice,
+    maxDistanceMiles: data.maxDistanceMiles,
+    preferredBrands: data.preferredBrands,
+    savingsThreshold: data.savingsThreshold,
+  });
+  revalidateMarketplace();
+  return { success: true };
+}
+
+export async function markPriceAlertReadAction(alertId: string) {
+  await markPriceAlertRead(alertId);
+  revalidateMarketplace();
+  return { success: true };
+}
+
+export async function addListingNoteAction(listingId: string, content: string, noteType?: string) {
+  await addListingNote(listingId, content, noteType);
+  revalidatePath(`/marketplace/${listingId}`);
   return { success: true };
 }

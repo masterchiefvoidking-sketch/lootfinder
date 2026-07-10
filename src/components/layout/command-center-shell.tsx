@@ -21,6 +21,7 @@ import {
   Brain,
   Bot,
   Wallet,
+  Store,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +39,7 @@ const sidebarLinks = [
   { href: "/compare", label: "Compare", icon: GitCompare },
   { href: "/intelligence", label: "Intelligence", icon: Brain },
   { href: "/wealth", label: "Wealth", icon: Wallet },
+  { href: "/marketplace", label: "Marketplace", icon: Store },
   { href: "/automations", label: "Automations", icon: Bot },
   { href: "/reports", label: "Reports", icon: BarChart3 },
   { href: "/sources", label: "Sources", icon: Database },
