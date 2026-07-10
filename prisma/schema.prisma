@@ -1,0 +1,2558 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// --- Enums ---
+
+enum OpportunityCategory {
+  GRANTS
+  LOANS
+  REBATES
+  FREEBIES
+  MARKETPLACE_DEALS
+  AUCTIONS
+  LIQUIDATION
+  CONTRACTOR_SUPPLIES
+  BUSINESS_FUNDING
+  LOCAL_PROGRAMS
+  TAX_CREDITS
+  DISCOUNTS
+  TOOLS_EQUIPMENT
+  VEHICLES_TRAILERS
+  HOUSING_PROPERTY
+}
+
+enum EffortLevel {
+  MINIMAL
+  LOW
+  MEDIUM
+  HIGH
+  EXTREME
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum SourceType {
+  GOVERNMENT
+  STATE_GRANT_PORTAL
+  LOCAL_PROGRAM
+  SBA
+  BANK
+  CREDIT_UNION
+  REBATE_PORTAL
+  MANUFACTURER
+  TOOL_RETAILER
+  AUCTION_SITE
+  FACEBOOK_MARKETPLACE
+  CRAIGSLIST
+  GOVDEALS
+  LIQUIDATION_PLATFORM
+  COUPON_SITE
+  UTILITY_REBATE
+  MANUAL_IMPORT
+  OTHER
+}
+
+enum PipelineStage {
+  NEW
+  REVIEWED
+  INTERESTED
+  RESEARCHING
+  APPLYING
+  WAITING
+  WON
+  LOST
+  ARCHIVED
+}
+
+enum TimelineEventType {
+  CREATED
+  IMPORTED
+  EDITED
+  SCORE_UPDATED
+  RISK_UPDATED
+  STATUS_CHANGED
+  REMINDER_CREATED
+  DOCUMENT_ADDED
+  APPLICATION_SUBMITTED
+  WON
+  ARCHIVED
+  NOTE_ADDED
+  TAG_ADDED
+  CHECKLIST_UPDATED
+  BATCH_ACTION
+}
+
+enum ReminderRecurrence {
+  NONE
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum AttachmentType {
+  PDF
+  DOCX
+  IMAGE
+  CSV
+  ZIP
+  LINK
+  OTHER
+}
+
+enum AnalystRecommendation {
+  APPLY_NOW
+  RESEARCH_FURTHER
+  WAIT
+  MONITOR
+  COMPARE_ALTERNATIVES
+  SKIP
+}
+
+enum InteractionType {
+  OPENED
+  IGNORED
+  SAVED
+  DISMISSED
+  APPLICATION_STARTED
+  APPLICATION_COMPLETED
+  WON
+  LOST
+  TIME_SPENT
+  CATEGORY_SELECTED
+  FEEDBACK_GIVEN
+}
+
+enum OutcomeType {
+  APPLIED
+  APPROVED
+  DENIED
+  EXPIRED
+  MISSED_DEADLINE
+  WITHDRAWN
+  COMPLETED
+  REDEEMED
+  PURCHASED
+  IGNORED
+  CUSTOM
+}
+
+enum FeedbackRating {
+  VERY_HELPFUL
+  HELPFUL
+  NEUTRAL
+  NOT_HELPFUL
+  IRRELEVANT
+}
+
+enum GoalType {
+  FIND_GRANT_MONTHLY
+  REDUCE_PAPERWORK
+  FOCUS_LOCAL
+  MIN_VALUE_THRESHOLD
+  LIMIT_APPLICATIONS_WEEKLY
+  INCREASE_SAVINGS
+  CUSTOM
+}
+
+enum ScheduleInterval {
+  MANUAL_ONLY
+  DAILY
+  WEEKLY
+  MONTHLY
+  CUSTOM
+}
+
+enum AllowedCheckMethod {
+  OFFICIAL_API
+  RSS_FEED
+  CSV_DOWNLOAD
+  EMAIL_NEWSLETTER
+  MANUAL_REMINDER
+  BROWSER_PASTE
+  SAVED_SEARCH_URL
+}
+
+enum AutomationRuleTrigger {
+  SCORE_ABOVE
+  SCORE_BELOW
+  DEADLINE_WITHIN_DAYS
+  SCAM_RISK_HIGH
+  CATEGORY_MATCH
+  EFFORT_ABOVE_TOLERANCE
+  SOURCE_TRUST_LOW
+  LEGENDARY_LOOT
+  RISK_DISCOVERED
+  DUPLICATE_FOUND
+}
+
+enum AutomationActionType {
+  ADD_WATCHLIST
+  MARK_URGENT
+  ARCHIVE
+  LOWER_PRIORITY
+  REQUIRE_REVIEW
+  CREATE_REMINDER
+  NOTIFY
+  ADD_TAG
+}
+
+enum NotificationType {
+  HIGH_VALUE_FOUND
+  LEGENDARY_LOOT
+  DEADLINE_SOON
+  RISK_DISCOVERED
+  SCORE_IMPROVED
+  SCORE_DROPPED
+  DUPLICATE_FOUND
+  SOURCE_NEEDS_REVIEW
+  FOLLOW_UP_DUE
+}
+
+enum ApprovalType {
+  APPLY
+  SUBMIT_FORM
+  CONTACT_LENDER
+  SHARE_PII
+  ACCEPT_LOAN
+  PURCHASE
+  BID
+  SIGN_CONTRACT
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum SourceIntelligenceCategory {
+  GOVERNMENT
+  FEDERAL
+  STATE
+  COUNTY
+  CITY
+  UTILITY
+  UNIVERSITY
+  FOUNDATION
+  CORPORATE
+  MANUFACTURER
+  RETAILER
+  MARKETPLACE
+  AUCTION
+  LIQUIDATION
+  BANK
+  CREDIT_UNION
+  NONPROFIT
+  INDUSTRY_ASSOCIATION
+  CONSTRUCTION_SUPPLIER
+  REAL_ESTATE
+  EMPLOYMENT
+  EDUCATION
+  TAX_INCENTIVES
+  HEALTHCARE
+  TRAVEL
+  REWARDS_PROGRAM
+  COUPONS
+  CASHBACK
+  SUBSCRIPTION_OFFERS
+}
+
+enum SourceReputation {
+  VERIFIED
+  COMMUNITY_VERIFIED
+  OFFICIAL_GOVERNMENT
+  OFFICIAL_MANUFACTURER
+  KNOWN_RELIABLE
+  MIXED_QUALITY
+  UNVERIFIED
+  HIGH_RISK
+  BLOCKED
+}
+
+enum SourceOrgType {
+  GOVERNMENT
+  PRIVATE
+  NONPROFIT
+}
+
+enum DiscoveryMethod {
+  OFFICIAL_DIRECTORY
+  GOVERNMENT_AGENCY
+  PUBLIC_API
+  RSS_FEED
+  USER_SUBMITTED
+  PARTNER_ORGANIZATION
+  INDUSTRY_ASSOCIATION
+  OPEN_DATA_CATALOG
+  MANUAL_ADDITION
+}
+
+enum ComplianceStatus {
+  COMPLIANT
+  NEEDS_REVIEW
+  RESTRICTED
+  BLOCKED
+}
+
+enum SourceReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  NEEDS_MORE_INFO
+}
+
+enum ValueStatus {
+  ESTIMATED
+  EXPECTED
+  CONFIRMED
+}
+
+enum IncomeCategory {
+  GRANT
+  REBATE_PAID
+  CASH_REWARD
+  REFERRAL_BONUS
+  BUSINESS_INCENTIVE
+  TAX_REFUND
+  GOVERNMENT_ASSISTANCE
+  SCHOLARSHIP
+  INSURANCE_REIMBURSEMENT
+  OTHER
+}
+
+enum SavingsCategory {
+  COUPON
+  DISCOUNT_CODE
+  CASHBACK
+  PRICE_DROP
+  NEGOTIATED_SAVINGS
+  UTILITY_INCENTIVE
+  ENERGY_REBATE
+  MANUFACTURER_PROMOTION
+  OTHER
+}
+
+enum AssetType {
+  VEHICLE
+  TOOLS
+  EQUIPMENT
+  ELECTRONICS
+  FURNITURE
+  BUILDING_MATERIALS
+  PROPERTY
+  SOFTWARE_LICENSE
+  OTHER
+}
+
+enum BusinessBenefitType {
+  EQUIPMENT_PURCHASED
+  STARTUP_FUNDING
+  BUSINESS_GRANT
+  TAX_CREDIT
+  SUPPLIER_DISCOUNT
+  OPERATING_COST_REDUCTION
+  TRAINING_FUNDING
+  CERTIFICATION_REIMBURSEMENT
+  OTHER
+}
+
+enum WealthGoalType {
+  SAVE_AMOUNT
+  RECEIVE_GRANT
+  REDUCE_UTILITY
+  ACQUIRE_EQUIPMENT
+  FUND_STARTUP
+  COMPLETE_APPLICATIONS
+  EARN_AMOUNT
+  CUSTOM
+}
+
+enum AchievementType {
+  FIRST_100_SAVED
+  FIRST_GRANT_WON
+  FIRST_1000_EARNED
+  TEN_SUCCESSFUL_APPLICATIONS
+  FIVE_CONSECUTIVE_WINS
+  TEN_THOUSAND_LIFETIME
+  HIGHEST_SINGLE_OPPORTUNITY
+  MOST_EFFICIENT_OPPORTUNITY
+  CUSTOM
+}
+
+enum TimelinePeriod {
+  DAILY
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  YEARLY
+  LIFETIME
+}
+
+enum ListingCategory {
+  CONSUMER_GOODS
+  TOOLS
+  CONSTRUCTION_EQUIPMENT
+  VEHICLES
+  TRAILERS
+  FURNITURE
+  ELECTRONICS
+  COLLECTIBLES
+  HOME_IMPROVEMENT
+  APPLIANCES
+  OUTDOOR_EQUIPMENT
+  BUSINESS_EQUIPMENT
+  OFFICE_FURNITURE
+  INDUSTRIAL_EQUIPMENT
+  BUILDING_MATERIALS
+  MUSICAL_INSTRUMENTS
+  PHOTOGRAPHY_EQUIPMENT
+  SPORTS_EQUIPMENT
+  FARM_EQUIPMENT
+  RESTAURANT_EQUIPMENT
+}
+
+enum ListingCondition {
+  NEW
+  LIKE_NEW
+  GOOD
+  FAIR
+  POOR
+  FOR_PARTS
+  UNKNOWN
+}
+
+enum DealRating {
+  LEGENDARY
+  EXCELLENT
+  GOOD
+  FAIR
+  OVERPRICED
+  UNKNOWN
+}
+
+enum MarketplaceListingStatus {
+  ACTIVE
+  EXPIRED
+  SOLD
+  REMOVED
+  UNKNOWN
+}
+
+enum SavedListingStatus {
+  WATCHING
+  INTERESTED
+  CONTACTED
+  OFFER_MADE
+  PURCHASED
+  PASSED
+  EXPIRED
+  SOLD
+  ARCHIVED
+}
+
+enum SellerType {
+  INDIVIDUAL
+  DEALER
+  BUSINESS
+  UNKNOWN
+}
+
+enum PriceAlertType {
+  PRICE_DROP
+  NEW_MATCH
+  LISTING_UPDATED
+  RARE_ITEM
+  SAVINGS_THRESHOLD
+  EXPIRING_SOON
+  CUSTOM
+}
+
+enum WishlistUrgency {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum PickupShipping {
+  PICKUP_ONLY
+  SHIPPING_AVAILABLE
+  BOTH
+  UNKNOWN
+}
+
+enum ProjectType {
+  BUSINESS_STARTUP
+  BUSINESS_EXPANSION
+  EQUIPMENT_PURCHASE
+  VEHICLE_PURCHASE
+  FLEET_EXPANSION
+  HOME_RENOVATION
+  ENERGY_EFFICIENCY
+  SOLAR
+  HVAC
+  WINDOWS
+  ROOF
+  INSULATION
+  MANUFACTURING
+  TECHNOLOGY
+  AGRICULTURE
+  EDUCATION
+  HEALTHCARE
+  RESEARCH
+  COMMERCIAL_PROPERTY
+  RESIDENTIAL_PROPERTY
+  RENTAL_PROPERTY
+  CONSTRUCTION
+  WORKFORCE_TRAINING
+  CUSTOM
+}
+
+enum ProjectPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum FundingSourceType {
+  GRANT
+  LOW_INTEREST_LOAN
+  TAX_CREDIT
+  REBATE
+  MANUFACTURER_INCENTIVE
+  UTILITY_INCENTIVE
+  BUSINESS_PROGRAM
+  SCHOLARSHIP
+  FORGIVABLE_LOAN
+  CROWDFUNDING
+  OWNER_INVESTMENT
+  TRADITIONAL_FINANCING
+  SAVINGS
+  OTHER
+}
+
+enum FundingValueStatus {
+  CONFIRMED
+  ESTIMATED
+  USER_ENTERED
+}
+
+enum CompatibilityResult {
+  CAN_COMBINE
+  CANNOT_COMBINE
+  UNKNOWN
+  REQUIRES_VERIFICATION
+}
+
+enum ScenarioType {
+  NO_LOAN
+  GRANT_PLUS_LOAN
+  GRANT_PLUS_REBATE
+  CASH_PURCHASE
+  BUSINESS_FINANCING
+  HYBRID_FUNDING
+  CUSTOM
+}
+
+enum RoadmapStepStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  SKIPPED
+}
+
+enum VaultDocumentType {
+  BUSINESS_REGISTRATION
+  EIN_CONFIRMATION
+  W9
+  TAX_DOCUMENT
+  INSURANCE_CERTIFICATE
+  BANK_LETTER
+  PAY_STUB
+  PROOF_OF_ADDRESS
+  UTILITY_BILL
+  QUOTE
+  INVOICE
+  RECEIPT
+  PHOTO
+  PROJECT_PLAN
+  BUSINESS_PLAN
+  LICENSE
+  PERMIT
+  LOAN_DOCUMENT
+  GRANT_APPLICATION
+  REBATE_FORM
+  AUCTION_PAPERWORK
+  CONTRACT
+  GOVERNMENT_ID
+  FINANCIAL_STATEMENT
+  OTHER
+}
+
+enum SensitivityLevel {
+  PUBLIC
+  INTERNAL
+  SENSITIVE
+  HIGHLY_SENSITIVE
+}
+
+enum DocumentVerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  EXPIRED
+}
+
+enum VaultApplicationStatus {
+  DRAFT
+  NEEDS_DOCUMENTS
+  NEEDS_REVIEW
+  READY_TO_SUBMIT
+  SUBMITTED
+  WAITING
+  APPROVED
+  DENIED
+  WITHDRAWN
+  EXPIRED
+  ARCHIVED
+}
+
+enum ReusableAnswerCategory {
+  BUSINESS_DESCRIPTION
+  MISSION_STATEMENT
+  PROJECT_DESCRIPTION
+  USE_OF_FUNDS
+  OWNER_BIO
+  REVENUE_SUMMARY
+  SERVICE_AREA
+  CUSTOMER_BASE
+  IMPACT_STATEMENT
+  NEED_STATEMENT
+  CUSTOM
+}
+
+enum ExportBundleFormat {
+  PDF
+  ZIP
+  CHECKLIST
+  COVER_SHEET
+  CSV_METADATA
+}
+
+enum ProjectDocumentType {
+  BUSINESS_REGISTRATION
+  TAX_DOCUMENTS
+  PROOF_OF_OWNERSHIP
+  QUOTES
+  INVOICES
+  PHOTOS
+  FINANCIAL_STATEMENTS
+  PROJECT_PLAN
+  PERMITS
+  INSURANCE
+  OTHER
+}
+
+enum ListingHistoryEventType {
+  CREATED
+  PRICE_CHANGED
+  STATUS_CHANGED
+  UPDATED
+  EXPIRED
+  SOLD
+  REMOVED
+  RE_ESTIMATED
+}
+
+enum SourceHistoryEventType {
+  ADDED
+  REMOVED
+  TRUST_CHANGED
+  REPUTATION_CHANGED
+  PERFORMANCE_UPDATED
+  CATEGORY_CHANGED
+  AVAILABILITY_CHANGED
+  CONNECTOR_CHANGED
+  COMPLIANCE_CHANGED
+  ACTIVATED
+  DEACTIVATED
+}
+
+enum SourceRelationshipType {
+  FEDERAL_TO_STATE
+  STATE_TO_COUNTY
+  COUNTY_TO_CITY
+  PROGRAM_TO_UTILITY
+  UTILITY_TO_MANUFACTURER
+  PARENT_TO_CHILD
+  RELATED
+}
+
+enum ReminderType {
+  APPLICATION_DEADLINE
+  REBATE_SUBMISSION
+  AUCTION_ENDING
+  GRANT_OPENING
+  LOAN_EXPIRATION
+  FOLLOW_UP
+  DOCUMENT_COLLECTION
+  SOURCE_REVIEW
+  CUSTOM
+}
+
+enum ScoreRefreshReason {
+  DEADLINE_CHANGED
+  RISK_ADDED
+  SOURCE_TRUST_CHANGED
+  PROFILE_CHANGED
+  DUPLICATE_FOUND
+  VALUE_CHANGED
+  ELIGIBILITY_CHANGED
+  PRICE_CHANGED
+  AGED
+  MANUAL
+}
+
+enum AutomationRunStatus {
+  SUCCESS
+  PARTIAL
+  FAILED
+  BLOCKED
+}
+
+enum AlertType {
+  HIGH_SCORE
+  DEADLINE_SOON
+  PRICE_DROPPED
+  SIMILAR_DEAL
+  GRANT_WINDOW
+  AUCTION_ENDING
+  REBATE_EXPIRING
+}
+
+enum RiskFlagType {
+  UPFRONT_FEE
+  VAGUE_TERMS
+  NO_OFFICIAL_SOURCE
+  TOO_GOOD_TO_BE_TRUE
+  SENSITIVE_INFO_EARLY
+  HIGH_PRESSURE_DEADLINE
+  HIDDEN_SUBSCRIPTION
+  LONG_CONTRACT
+  PERSONAL_GUARANTEE
+  PREDATORY_APR
+  FAKE_GRANT_LANGUAGE
+  NO_CLEAR_ELIGIBILITY
+  NO_VERIFIED_ORG
+}
+
+enum BusinessStage {
+  IDEA
+  STARTUP
+  GROWING
+  ESTABLISHED
+  SOLO
+}
+
+enum CreditComfort {
+  AVOID_DEBT
+  LOW
+  MODERATE
+  COMFORTABLE
+}
+
+enum IncomeRange {
+  UNDER_50K
+  RANGE_50K_100K
+  RANGE_100K_250K
+  OVER_250K
+  PREFER_NOT_SAY
+}
+
+enum ProfileType {
+  PERSONAL
+  CONSTRUCTION_BUSINESS
+  PROPERTY_REAL_ESTATE
+  FAMILY_HOME
+  FUTURE_COMPANY
+}
+
+enum CollectionMethod {
+  MANUAL
+  OFFICIAL_API
+  RSS_FEED
+  CSV_DOWNLOAD
+  GOVERNMENT_DATASET
+  MANUAL_IMPORT
+  EMAIL_NEWSLETTER
+  BROWSER_PASTE
+  SAVED_SEARCH_URL
+  SCRAPING
+}
+
+enum UpdateFrequency {
+  REALTIME
+  DAILY
+  WEEKLY
+  MONTHLY
+  MANUAL
+  ON_DEMAND
+}
+
+enum TrustLevel {
+  VERIFIED
+  HIGH
+  MEDIUM
+  LOW
+  UNVERIFIED
+}
+
+enum ImportMethod {
+  MANUAL_ADD
+  URL_CAPTURE
+  CSV_IMPORT
+  NEWSLETTER_PASTE
+  JSON_IMPORT
+  SAVED_SEARCH
+}
+
+enum ImportStatus {
+  IMPORTED
+  NEEDS_REVIEW
+  APPROVED
+  REJECTED
+  DUPLICATE
+  SCAM_BAD_SOURCE
+}
+
+// --- Models ---
+
+model UserProfile {
+  id                    String         @id @default(cuid())
+  name                  String         @default("")
+  profileType           ProfileType    @default(PERSONAL)
+  isActive              Boolean        @default(false)
+  location              String         @default("")
+  businessType          String         @default("")
+  industry              String         @default("")
+  personalInterests     String         @default("[]")
+  businessInterests     String         @default("[]")
+  equipmentNeeds        String         @default("[]")
+  vehicleNeeds          String         @default("[]")
+  propertyGoals         String         @default("")
+  homeImprovementNeeds  String         @default("[]")
+  homePropertyGoals     String         @default("")
+  constructionInterests String         @default("[]")
+  grantEligibilityTags  String         @default("[]")
+  incomeRange           IncomeRange?
+  creditComfort         CreditComfort  @default(MODERATE)
+  willingnessForms      EffortLevel    @default(MEDIUM)
+  maxPaperworkTolerance EffortLevel    @default(MEDIUM)
+  maxContractTolerance  EffortLevel    @default(MEDIUM)
+  preferredCategories   String         @default("[]")
+  excludedCategories    String         @default("[]")
+  preferredEffortLevel  EffortLevel    @default(MEDIUM)
+  minimumEstimatedValue Float          @default(0)
+  localRadiusMiles      Int            @default(50)
+  businessStage         BusinessStage  @default(STARTUP)
+  maxEffortLevel        EffortLevel    @default(MEDIUM)
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  incomeRecords         IncomeRecord[]
+  savingsRecords        SavingsRecord[]
+  assetRecords          AssetRecord[]
+  financialEvents       FinancialEvent[]
+  wealthGoals           WealthGoal[]
+  achievements          Achievement[]
+  portfolioSnapshots    PortfolioSnapshot[]
+  roiHistory            ROIHistory[]
+  wishlists             Wishlist[]
+  marketplacePurchases  Purchase[]
+  listingAnalytics      ListingAnalytics[]
+  fundingProjects       Project[]
+  vaultDocuments        VaultDocument[]
+  vaultApplications     VaultApplication[]
+  reusableAnswers       ReusableAnswer[]
+  searchQueries         SearchQuery[]
+  opportunitySavedSearches OpportunitySavedSearch[]
+  searchHistory         SearchHistory[]
+  discoveryFeeds        DiscoveryFeed[]
+  searchRecommendations SearchRecommendation[]
+}
+
+model Source {
+  id                     String            @id @default(cuid())
+  name                   String
+  type                   SourceType
+  category               OpportunityCategory?
+  url                    String?
+  description            String?
+  isVerified             Boolean           @default(false)
+  collectionMethod       CollectionMethod  @default(MANUAL_IMPORT)
+  updateFrequency        UpdateFrequency   @default(MANUAL)
+  trustLevel             TrustLevel        @default(MEDIUM)
+  geographicScope        String            @default("")
+  termsRules             String            @default("")
+  notes                  String            @default("")
+  isActive               Boolean           @default(true)
+  connectorId            String?
+  country                String            @default("")
+  stateProvince          String            @default("")
+  city                   String            @default("")
+  county                 String            @default("")
+  zipCoverage            String            @default("[]")
+  serviceArea            String            @default("")
+  primaryCategory        SourceIntelligenceCategory?
+  categories             String            @default("[]")
+  organization           String            @default("")
+  orgType                SourceOrgType?
+  reputation             SourceReputation  @default(UNVERIFIED)
+  popularity             Int               @default(0)
+  authRequired           Boolean           @default(false)
+  apiAvailable           Boolean           @default(false)
+  rssAvailable           Boolean           @default(false)
+  manualOnly             Boolean           @default(false)
+  lastCheckedAt          DateTime?
+  nextCheckAt            DateTime?
+  termsOfUse             String            @default("")
+  allowedMethods         String            @default("[]")
+  frequencyLimit         String            @default("")
+  manualReviewRequired   Boolean           @default(true)
+  complianceStatus       ComplianceStatus  @default(NEEDS_REVIEW)
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @default(now()) @updatedAt
+  opportunities          Opportunity[]
+  searchRuns             SearchRun[]
+  importBatches            ImportBatch[]
+  importDrafts           ImportDraft[]
+  savedSearches          SavedSearch[]
+  scheduledChecks        ScheduledCheck[]
+  metrics                SourceMetrics?
+  history                SourceHistory[]
+  parentRelationships    SourceRelationship[] @relation("ParentSource")
+  childRelationships     SourceRelationship[] @relation("ChildSource")
+  recommendations        SourceRecommendation[]
+  verifications          SourceVerification[]
+  healthSnapshots        SourceHealth[]
+  listings               Listing[]
+}
+
+model Opportunity {
+  id                    String              @id @default(cuid())
+  title                 String
+  category              OpportunityCategory
+  summary               String
+  estimatedValue        Float
+  effortLevel           EffortLevel
+  riskLevel             RiskLevel           @default(LOW)
+  deadline              DateTime?
+  locationLimits        String              @default("")
+  eligibility           String              @default("")
+  sourceUrl             String?
+  recommendedAction     String              @default("")
+  competitionLevel      Int                 @default(5)
+  paperworkBurden       Int                 @default(5)
+  contractBurden        Int                 @default(3)
+  upfrontCost           Float               @default(0)
+  scamRisk              Int                 @default(2)
+  repeatability         Int                 @default(5)
+  isOfficialSource      Boolean             @default(true)
+  hasVerifiedOrg        Boolean             @default(true)
+  requiresUpfrontFee    Boolean             @default(false)
+  hasVagueTerms         Boolean             @default(false)
+  requiresSensitiveInfo Boolean             @default(false)
+  hasHiddenSubscription Boolean             @default(false)
+  hasLongContract       Boolean             @default(false)
+  requiresPersonalGuarantee Boolean         @default(false)
+  predatoryApr          Boolean             @default(false)
+  fakeGrantLanguage     Boolean             @default(false)
+  sourceId              String?
+  source                Source?             @relation(fields: [sourceId], references: [id])
+  score                 OpportunityScore?
+  riskFlags             RiskFlag[]
+  actionSteps           ActionStep[]
+  savedLoot             SavedLoot?
+  alerts                Alert[]
+  timelineEvents        TimelineEvent[]
+  reminders             Reminder[]
+  checklistItems        ChecklistItem[]
+  notes                 OpportunityNote[]
+  attachments           OpportunityAttachment[]
+  tags                  OpportunityTag[]
+  requiredDocuments     RequiredDocument[]
+  analyses              OpportunityAnalysis[]
+  interactionEvents     InteractionEvent[]
+  outcomes              OpportunityOutcome[]
+  recommendationFeedback RecommendationFeedback[]
+  scoreHistory           ScoreHistory[]
+  notifications          Notification[]
+  automationEvents       AutomationEvent[]
+  approvalRequests       ApprovalRequest[]
+  incomeRecords          IncomeRecord[]
+  savingsRecords         SavingsRecord[]
+  assetRecords           AssetRecord[]
+  financialEvents        FinancialEvent[]
+  evidence               Evidence[]
+  fundingSources         FundingSource[]
+  vaultApplications      VaultApplication[]
+  searchResults          SearchResult[]
+  feedItems              FeedItem[]
+  collectionMemberships  CollectionMembership[]
+  searchRecommendations  SearchRecommendation[]
+  estimatedTimeMinutes  Int                 @default(0)
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+}
+
+model OpportunityScore {
+  id              String      @id @default(cuid())
+  opportunityId   String      @unique
+  opportunity     Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  totalScore      Int
+  valueScore      Int
+  easeScore       Int
+  legitimacyScore Int
+  urgencyScore    Int
+  matchScore      Int
+  competitionScore Int
+  paperworkScore  Int
+  burdenScore     Int
+  upfrontScore    Int
+  scamScore       Int
+  repeatScore           Int
+  locationScore         Int         @default(5)
+  businessRelevanceScore Int        @default(5)
+  riskPenaltyTotal      Int         @default(0)
+  scoreBand             String      @default("")
+  recommendedAction     String      @default("save")
+  explanation           String
+  assumptions           String      @default("[]")
+  missingData           String      @default("[]")
+  auditData             String      @default("{}")
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+model RiskFlag {
+  id            String       @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity  @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  type          RiskFlagType
+  severity      RiskLevel
+  explanation   String
+  createdAt     DateTime     @default(now())
+}
+
+model ActionStep {
+  id            String      @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  order         Int
+  title         String
+  description   String      @default("")
+  isMinimalPath Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+}
+
+model SavedLoot {
+  id            String        @id @default(cuid())
+  opportunityId String        @unique
+  opportunity   Opportunity   @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  status        PipelineStage @default(NEW)
+  notes         String        @default("")
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model Alert {
+  id            String      @id @default(cuid())
+  opportunityId String?
+  opportunity   Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  type          AlertType
+  title         String
+  message       String
+  isRead        Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+}
+
+model SearchRun {
+  id          String   @id @default(cuid())
+  sourceId    String?
+  source      Source?  @relation(fields: [sourceId], references: [id])
+  query       String   @default("")
+  resultCount Int      @default(0)
+  notes       String   @default("")
+  createdAt   DateTime @default(now())
+}
+
+model ImportBatch {
+  id           String        @id @default(cuid())
+  sourceId     String?
+  source       Source?       @relation(fields: [sourceId], references: [id])
+  filename     String?
+  itemCount    Int           @default(0)
+  importMethod ImportMethod  @default(MANUAL_ADD)
+  notes        String        @default("")
+  createdAt    DateTime      @default(now())
+  drafts       ImportDraft[]
+}
+
+model ImportDraft {
+  id                      String              @id @default(cuid())
+  title                   String
+  category                OpportunityCategory @default(FREEBIES)
+  summary                 String              @default("")
+  estimatedValue          Float               @default(0)
+  effortLevel             EffortLevel         @default(MEDIUM)
+  deadline                DateTime?
+  locationLimits          String              @default("")
+  eligibility             String              @default("")
+  sourceUrl               String?
+  recommendedAction       String              @default("")
+  normalizedTitle         String
+  normalizedUrl           String              @default("")
+  importMethod            ImportMethod
+  importStatus            ImportStatus        @default(IMPORTED)
+  rawPayload              String              @default("{}")
+  duplicateNote           String              @default("")
+  duplicateOfDraftId      String?
+  duplicateOfOpportunityId String?
+  approvedOpportunityId   String?             @unique
+  sourceId                String?
+  source                  Source?             @relation(fields: [sourceId], references: [id])
+  importBatchId           String?
+  importBatch             ImportBatch?        @relation(fields: [importBatchId], references: [id])
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
+}
+
+model SavedSearch {
+  id            String    @id @default(cuid())
+  name          String
+  url           String
+  notes         String    @default("")
+  reminderNotes String    @default("")
+  lastCheckedAt DateTime?
+  isActive      Boolean   @default(true)
+  sourceId      String?
+  source        Source?   @relation(fields: [sourceId], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model TimelineEvent {
+  id            String            @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity       @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  type          TimelineEventType
+  description   String
+  metadata      String            @default("{}")
+  createdAt     DateTime          @default(now())
+
+  @@index([opportunityId, createdAt])
+}
+
+model Reminder {
+  id              String             @id @default(cuid())
+  opportunityId   String?
+  opportunity     Opportunity?       @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  title           String
+  dueAt           DateTime
+  recurrence      ReminderRecurrence @default(NONE)
+  reminderType    ReminderType       @default(CUSTOM)
+  daysBefore      Int?
+  isAutomated     Boolean            @default(false)
+  isCompleted     Boolean            @default(false)
+  notifyDashboard Boolean            @default(true)
+  notifyEmail     Boolean            @default(false)
+  notifyPush      Boolean            @default(false)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([dueAt, isCompleted])
+  @@index([opportunityId])
+}
+
+model ChecklistItem {
+  id            String      @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  order         Int
+  title         String
+  isCompleted   Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([opportunityId, order])
+}
+
+model OpportunityNote {
+  id            String      @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  content       String
+  isPinned      Boolean     @default(false)
+  isPrivate     Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([opportunityId])
+}
+
+model OpportunityAttachment {
+  id            String         @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity    @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  filename      String
+  mimeType      String         @default("")
+  size          Int            @default(0)
+  storagePath   String         @default("")
+  linkUrl       String?
+  type          AttachmentType @default(OTHER)
+  createdAt     DateTime       @default(now())
+
+  @@index([opportunityId])
+}
+
+model OpportunityTag {
+  id            String      @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  name          String
+
+  @@unique([opportunityId, name])
+  @@index([name])
+}
+
+model RequiredDocument {
+  id            String      @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  name          String
+  isCollected   Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+
+  @@index([opportunityId])
+}
+
+model SavedOpportunityFilter {
+  id        String   @id @default(cuid())
+  name      String
+  filters   String   @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model OpportunityAnalysis {
+  id              String                @id @default(cuid())
+  opportunityId   String
+  opportunity     Opportunity           @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  confidenceScore Int
+  recommendation  AnalystRecommendation
+  lootScore       Int                   @default(0)
+  previousLootScore Int?
+  scoreDelta      Int?
+  analysisData    String
+  createdAt       DateTime              @default(now())
+
+  @@index([opportunityId, createdAt])
+}
+
+model IntelligenceSettings {
+  id                 String   @id @default("default")
+  learningEnabled    Boolean  @default(true)
+  learningPaused     Boolean  @default(false)
+  disabledSignals    String   @default("[]")
+  excludedCategories String   @default("[]")
+  excludedSourceIds  String   @default("[]")
+  updatedAt          DateTime @updatedAt
+}
+
+model LearnedPreferences {
+  id                        String              @id @default("default")
+  favoriteCategories        String              @default("{}")
+  favoriteSources           String              @default("{}")
+  preferredValueMin         Float               @default(0)
+  preferredValueMax         Float               @default(0)
+  preferredPaperworkLevel   EffortLevel?
+  preferredContractLevel    EffortLevel?
+  preferredGeographicArea   String              @default("")
+  preferredIndustries       String              @default("[]")
+  preferredFundingTypes     String              @default("[]")
+  preferredDealTypes        String              @default("[]")
+  preferredReminderFrequency ReminderRecurrence @default(WEEKLY)
+  preferredReviewTimes      String              @default("[]")
+  preferredEffortLevel      EffortLevel?
+  updatedAt                 DateTime            @updatedAt
+}
+
+model InteractionEvent {
+  id            String          @id @default(cuid())
+  opportunityId String?
+  opportunity   Opportunity?    @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  type          InteractionType
+  metadata      String          @default("{}")
+  createdAt     DateTime        @default(now())
+
+  @@index([type, createdAt])
+  @@index([opportunityId])
+}
+
+model OpportunityOutcome {
+  id                  String      @id @default(cuid())
+  opportunityId       String
+  opportunity         Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  outcome             OutcomeType
+  customLabel         String?
+  valueCaptured       Float?
+  timeInvestedMinutes Int?
+  notes               String      @default("")
+  createdAt           DateTime    @default(now())
+
+  @@index([opportunityId])
+  @@index([outcome])
+}
+
+model RecommendationFeedback {
+  id            String         @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity    @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  rating        FeedbackRating
+  explanation   String         @default("")
+  createdAt     DateTime       @default(now())
+
+  @@index([opportunityId])
+  @@index([rating])
+}
+
+model IntelligenceGoal {
+  id           String   @id @default(cuid())
+  goalType     GoalType
+  title        String
+  description  String   @default("")
+  targetValue  Float?
+  currentValue Float    @default(0)
+  period       String   @default("monthly")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model AutomationSettings {
+  id                      String   @id @default("default")
+  automationEnabled       Boolean  @default(true)
+  deadlineReminderDays    String   @default("[7,3,1,0]")
+  notificationCooldownMin Int      @default(60)
+  suppressDuplicates      Boolean  @default(true)
+  updatedAt               DateTime @updatedAt
+}
+
+model AutomationRule {
+  id          String                @id @default(cuid())
+  name        String
+  description String                @default("")
+  trigger     AutomationRuleTrigger
+  triggerValue String               @default("")
+  action      AutomationActionType
+  actionValue String                @default("")
+  isActive    Boolean               @default(true)
+  priority    Int                   @default(0)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  @@index([isActive, priority])
+}
+
+model AutomationRun {
+  id          String              @id @default(cuid())
+  name        String
+  status      AutomationRunStatus @default(SUCCESS)
+  trigger     String              @default("")
+  summary     String              @default("")
+  eventCount  Int                 @default(0)
+  startedAt   DateTime            @default(now())
+  completedAt DateTime?
+  events      AutomationEvent[]
+
+  @@index([startedAt])
+}
+
+model AutomationEvent {
+  id              String           @id @default(cuid())
+  runId           String?
+  run             AutomationRun?   @relation(fields: [runId], references: [id], onDelete: SetNull)
+  automationName  String
+  trigger         String
+  action          String
+  opportunityId   String?
+  opportunity     Opportunity?     @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  previousValue   String           @default("")
+  newValue        String           @default("")
+  success         Boolean          @default(true)
+  blocked         Boolean          @default(false)
+  explanation     String           @default("")
+  createdAt       DateTime         @default(now())
+
+  @@index([createdAt])
+  @@index([opportunityId])
+}
+
+model Notification {
+  id            String           @id @default(cuid())
+  type          NotificationType
+  title         String
+  message       String
+  opportunityId String?
+  opportunity   Opportunity?     @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  sourceId      String?
+  isRead        Boolean          @default(false)
+  isSuppressed  Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+
+  @@index([isRead, createdAt])
+  @@index([type])
+}
+
+model ScheduledCheck {
+  id              String            @id @default(cuid())
+  sourceId        String
+  source          Source            @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  interval        ScheduleInterval  @default(WEEKLY)
+  checkMethod     AllowedCheckMethod
+  customDays      Int?
+  isActive        Boolean           @default(true)
+  lastCheckedAt   DateTime?
+  nextCheckAt     DateTime?
+  notes           String            @default("")
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([nextCheckAt, isActive])
+  @@index([sourceId])
+}
+
+model ScoreHistory {
+  id            String             @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity        @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  previousScore Int
+  newScore      Int
+  reason        ScoreRefreshReason
+  explanation   String             @default("")
+  createdAt     DateTime           @default(now())
+
+  @@index([opportunityId, createdAt])
+}
+
+model ApprovalRequest {
+  id            String         @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity    @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  type          ApprovalType
+  title         String
+  description   String         @default("")
+  status        ApprovalStatus @default(PENDING)
+  preparedData  String         @default("{}")
+  resolvedAt    DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([status])
+  @@index([opportunityId])
+}
+
+model SourceMetrics {
+  id                    String   @id @default(cuid())
+  sourceId              String   @unique
+  source                Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  totalOpportunities    Int      @default(0)
+  approvedOpportunities Int      @default(0)
+  rejectedOpportunities Int      @default(0)
+  scamFlags             Int      @default(0)
+  averageLootScore      Float    @default(0)
+  averageUserRating     Float    @default(0)
+  averageValue          Float    @default(0)
+  highestValueFound     Float    @default(0)
+  avgDaysBetweenFinds   Float    @default(0)
+  winRate               Float    @default(0)
+  averagePaperwork      Float    @default(0)
+  averageEffort         Float    @default(0)
+  averageRoiEstimate    Float    @default(0)
+  intelligenceScore     Float    @default(0)
+  updatedAt             DateTime @updatedAt
+}
+
+model SourceHistory {
+  id          String                 @id @default(cuid())
+  sourceId    String
+  source      Source                 @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  eventType   SourceHistoryEventType
+  field       String                 @default("")
+  previousValue String               @default("")
+  newValue    String                 @default("")
+  explanation String                 @default("")
+  createdAt   DateTime               @default(now())
+
+  @@index([sourceId, createdAt])
+}
+
+model SourceRelationship {
+  id           String                 @id @default(cuid())
+  parentId     String
+  parent       Source                 @relation("ParentSource", fields: [parentId], references: [id], onDelete: Cascade)
+  childId      String
+  child        Source                 @relation("ChildSource", fields: [childId], references: [id], onDelete: Cascade)
+  relationType SourceRelationshipType @default(RELATED)
+  description  String                 @default("")
+  createdAt    DateTime               @default(now())
+
+  @@unique([parentId, childId])
+  @@index([parentId])
+  @@index([childId])
+}
+
+model SourceRecommendation {
+  id            String   @id @default(cuid())
+  sourceId      String
+  source        Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  score         Float    @default(0)
+  explanation   String
+  factors       String   @default("[]")
+  isDismissed   Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@index([sourceId, score])
+}
+
+model SourceHealth {
+  id              String   @id @default(cuid())
+  sourceId        String
+  source          Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  healthScore     Float    @default(0)
+  productivityRank Int     @default(0)
+  trustScore      Float    @default(0)
+  growthRate      Float    @default(0)
+  needsReview     Boolean  @default(false)
+  snapshotData    String   @default("{}")
+  createdAt       DateTime @default(now())
+
+  @@index([sourceId, createdAt])
+}
+
+model SourceVerification {
+  id          String   @id @default(cuid())
+  sourceId    String
+  source      Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  verifiedBy  String   @default("system")
+  voteType    String   @default("neutral")
+  notes       String   @default("")
+  isModerated Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([sourceId])
+}
+
+model SourceReview {
+  id              String             @id @default(cuid())
+  name            String
+  url             String             @default("")
+  description     String             @default("")
+  discoveryMethod DiscoveryMethod    @default(MANUAL_ADDITION)
+  primaryCategory SourceIntelligenceCategory?
+  country         String             @default("")
+  stateProvince   String             @default("")
+  city            String             @default("")
+  organization    String             @default("")
+  orgType         SourceOrgType?
+  status          SourceReviewStatus @default(PENDING)
+  reviewNotes     String             @default("")
+  duplicateOfId   String?
+  approvedSourceId String?           @unique
+  submittedData   String             @default("{}")
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([status])
+}
+
+model FinancialEvent {
+  id            String      @id @default(cuid())
+  profileId     String?
+  profile       UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  opportunityId String?
+  opportunity   Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  eventType     String
+  category      String
+  amount        Float
+  status        ValueStatus @default(ESTIMATED)
+  description   String      @default("")
+  eventDate     DateTime    @default(now())
+  metadata      String      @default("{}")
+  createdAt     DateTime    @default(now())
+
+  @@index([profileId, eventDate])
+  @@index([opportunityId])
+  @@index([status, eventDate])
+  @@index([eventType, eventDate])
+}
+
+model IncomeRecord {
+  id              String         @id @default(cuid())
+  profileId       String?
+  profile         UserProfile?   @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  opportunityId   String?
+  opportunity     Opportunity?   @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  category        IncomeCategory
+  amount          Float
+  status          ValueStatus    @default(ESTIMATED)
+  sourceName      String         @default("")
+  submissionDate  DateTime?
+  approvalDate    DateTime?
+  paymentDate     DateTime?
+  notes           String         @default("")
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  evidence        Evidence[]
+
+  @@index([profileId, status])
+  @@index([opportunityId])
+  @@index([paymentDate])
+}
+
+model SavingsRecord {
+  id            String          @id @default(cuid())
+  profileId     String?
+  profile       UserProfile?    @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  opportunityId String?
+  opportunity   Opportunity?    @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  category      SavingsCategory
+  amount        Float
+  status        ValueStatus     @default(ESTIMATED)
+  description   String          @default("")
+  redeemedAt    DateTime?
+  notes         String          @default("")
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  evidence      Evidence[]
+
+  @@index([profileId, status])
+  @@index([opportunityId])
+}
+
+model AssetRecord {
+  id                  String      @id @default(cuid())
+  profileId           String?
+  profile             UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  opportunityId       String?
+  opportunity         Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  assetType           AssetType
+  name                String
+  estimatedMarketValue Float      @default(0)
+  purchasePrice       Float       @default(0)
+  estimatedSavings    Float       @default(0)
+  status              ValueStatus @default(ESTIMATED)
+  acquisitionDate     DateTime?
+  notes               String      @default("")
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+  evidence            Evidence[]
+
+  @@index([profileId])
+  @@index([opportunityId])
+}
+
+model Evidence {
+  id              String        @id @default(cuid())
+  opportunityId   String?
+  opportunity     Opportunity?  @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  incomeRecordId  String?
+  incomeRecord    IncomeRecord? @relation(fields: [incomeRecordId], references: [id], onDelete: SetNull)
+  savingsRecordId String?
+  savingsRecord   SavingsRecord? @relation(fields: [savingsRecordId], references: [id], onDelete: SetNull)
+  assetRecordId   String?
+  assetRecord     AssetRecord?  @relation(fields: [assetRecordId], references: [id], onDelete: SetNull)
+  title           String
+  description     String        @default("")
+  filePath        String        @default("")
+  linkUrl         String?
+  createdAt       DateTime      @default(now())
+
+  @@index([opportunityId])
+}
+
+model ROIHistory {
+  id                    String      @id @default(cuid())
+  profileId             String?
+  profile               UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  period                TimelinePeriod @default(MONTHLY)
+  estimatedRoi          Float       @default(0)
+  confirmedRoi          Float       @default(0)
+  estimatedSavings      Float       @default(0)
+  confirmedSavings      Float       @default(0)
+  moneyEarned           Float       @default(0)
+  moneyInvested         Float       @default(0)
+  hoursInvested         Float       @default(0)
+  applicationsSubmitted Int         @default(0)
+  applicationsWon       Int         @default(0)
+  approvalRate          Float       @default(0)
+  returnPerHour         Float       @default(0)
+  snapshotData          String      @default("{}")
+  createdAt             DateTime    @default(now())
+
+  @@index([profileId, period, createdAt])
+}
+
+model WealthGoal {
+  id           String         @id @default(cuid())
+  profileId    String?
+  profile      UserProfile?   @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  goalType     WealthGoalType
+  title        String
+  description  String         @default("")
+  targetValue  Float?
+  currentValue Float          @default(0)
+  period       String         @default("yearly")
+  isActive     Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([profileId, isActive])
+}
+
+model Achievement {
+  id           String          @id @default(cuid())
+  profileId    String?
+  profile      UserProfile?    @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  type         AchievementType
+  title        String
+  description  String          @default("")
+  valueAtUnlock Float?
+  unlockedAt   DateTime        @default(now())
+  metadata     String          @default("{}")
+
+  @@index([profileId])
+  @@unique([profileId, type])
+}
+
+model PortfolioSnapshot {
+  id              String      @id @default(cuid())
+  profileId       String?
+  profile         UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  period          TimelinePeriod @default(MONTHLY)
+  lifetimeValue   Float       @default(0)
+  moneyEarned     Float       @default(0)
+  moneySaved      Float       @default(0)
+  assetsValue     Float       @default(0)
+  confirmedValue  Float       @default(0)
+  estimatedValue  Float       @default(0)
+  hoursInvested   Float       @default(0)
+  snapshotData    String      @default("{}")
+  createdAt       DateTime    @default(now())
+
+  @@index([profileId, period, createdAt])
+}
+
+model Listing {
+  id                   String                   @id @default(cuid())
+  title                String
+  description          String                   @default("")
+  category             ListingCategory
+  price                Float
+  estimatedMarketValue Float                    @default(0)
+  estimatedSavings     Float                    @default(0)
+  seller               String                   @default("")
+  sellerType           SellerType               @default(UNKNOWN)
+  location             String                   @default("")
+  latitude             Float?
+  longitude            Float?
+  distanceMiles        Float?
+  listingDate          DateTime                 @default(now())
+  expiresAt            DateTime?
+  condition            ListingCondition         @default(UNKNOWN)
+  brand                String                   @default("")
+  model                String                   @default("")
+  serialNumber         String?
+  ageYears             Int?
+  accessories          String                   @default("[]")
+  pickupShipping       PickupShipping           @default(UNKNOWN)
+  negotiable           Boolean                  @default(false)
+  listingUrl           String?
+  sourceId             String?
+  source               Source?                  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  status               MarketplaceListingStatus @default(ACTIVE)
+  dealRating           DealRating               @default(UNKNOWN)
+  confidenceScore      Float                    @default(0)
+  ratingExplanation    String                   @default("")
+  normalizedTitle      String                   @default("")
+  importMethod         String                   @default("manual")
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+  photos               ListingPhoto[]
+  history              ListingHistory[]
+  priceEstimates       PriceEstimate[]
+  comparables          ComparableItem[]
+  savedBy              SavedListing[]
+  notes                ListingNote[]
+  purchases            Purchase[]
+  travelEstimates      TravelEstimate[]
+  alerts               PriceAlert[]
+
+  @@index([category, status, price])
+  @@index([dealRating, confidenceScore])
+  @@index([distanceMiles])
+  @@index([estimatedSavings])
+  @@index([listingDate])
+  @@index([normalizedTitle])
+  @@index([brand, model])
+  @@index([status, createdAt])
+}
+
+model ListingPhoto {
+  id        String   @id @default(cuid())
+  listingId String
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  url       String
+  caption   String   @default("")
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([listingId])
+}
+
+model ListingHistory {
+  id            String                  @id @default(cuid())
+  listingId     String
+  listing       Listing                 @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  eventType     ListingHistoryEventType
+  field         String                  @default("")
+  previousValue String                  @default("")
+  newValue      String                  @default("")
+  explanation   String                  @default("")
+  createdAt     DateTime                @default(now())
+
+  @@index([listingId, createdAt])
+}
+
+model PriceEstimate {
+  id              String   @id @default(cuid())
+  listingId       String
+  listing         Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  estimatedValue  Float
+  confidenceScore Float    @default(0)
+  method          String   @default("heuristic")
+  factors         String   @default("[]")
+  retailPrice     Float?
+  verifiedSale    Float?
+  isVerified      Boolean  @default(false)
+  notes           String   @default("")
+  createdAt       DateTime @default(now())
+
+  @@index([listingId, createdAt])
+}
+
+model ComparableItem {
+  id            String           @id @default(cuid())
+  listingId     String
+  listing       Listing          @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  title         String
+  price         Float
+  source        String           @default("")
+  condition     ListingCondition @default(UNKNOWN)
+  url           String?
+  distanceMiles Float?
+  soldDate      DateTime?
+  isVerified    Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+
+  @@index([listingId])
+}
+
+model Wishlist {
+  id                String           @id @default(cuid())
+  profileId         String?
+  profile           UserProfile?     @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  name              String
+  keywords          String           @default("[]")
+  categories        String           @default("[]")
+  targetPrice       Float?
+  maxDistanceMiles  Float?
+  preferredBrands   String           @default("[]")
+  minCondition      ListingCondition @default(UNKNOWN)
+  urgency           WishlistUrgency  @default(MEDIUM)
+  notifyOnMatch     Boolean          @default(true)
+  notifyOnPriceDrop Boolean          @default(true)
+  savingsThreshold  Float?
+  isActive          Boolean          @default(true)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  alerts            PriceAlert[]
+
+  @@index([profileId, isActive])
+}
+
+model PriceAlert {
+  id          String         @id @default(cuid())
+  profileId   String?
+  wishlistId  String?
+  wishlist    Wishlist?      @relation(fields: [wishlistId], references: [id], onDelete: SetNull)
+  listingId   String?
+  listing     Listing?       @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  alertType   PriceAlertType
+  title       String
+  message     String         @default("")
+  threshold   Float?
+  isRead      Boolean        @default(false)
+  isTriggered Boolean        @default(false)
+  triggeredAt DateTime?
+  createdAt   DateTime       @default(now())
+
+  @@index([profileId, isRead])
+  @@index([listingId])
+  @@index([wishlistId])
+}
+
+model SavedListing {
+  id        String             @id @default(cuid())
+  listingId String
+  listing   Listing            @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  profileId String?
+  status    SavedListingStatus @default(WATCHING)
+  notes     String             @default("")
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  @@unique([listingId, profileId])
+  @@index([profileId, status])
+}
+
+model ListingNote {
+  id        String   @id @default(cuid())
+  listingId String
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  profileId String?
+  noteType  String   @default("general")
+  content   String
+  isPrivate Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([listingId])
+}
+
+model Purchase {
+  id                    String       @id @default(cuid())
+  listingId             String
+  listing               Listing      @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  profileId             String?
+  profile               UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  purchasePrice         Float
+  travelCost            Float        @default(0)
+  taxes                 Float        @default(0)
+  fees                  Float        @default(0)
+  repairs               Float        @default(0)
+  totalCost             Float        @default(0)
+  marketValueAtPurchase Float        @default(0)
+  margin                Float?
+  isResale              Boolean      @default(false)
+  purchaseDate          DateTime     @default(now())
+  notes                 String       @default("")
+  createdAt             DateTime     @default(now())
+
+  @@index([profileId, purchaseDate])
+  @@index([listingId])
+}
+
+model TravelEstimate {
+  id              String   @id @default(cuid())
+  listingId       String
+  listing         Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  distanceMiles   Float
+  drivingMinutes  Float?
+  fuelCost        Float    @default(0)
+  timeCost        Float    @default(0)
+  totalTravelCost Float    @default(0)
+  costPerMile     Float    @default(0.67)
+  isEstimate      Boolean  @default(true)
+  createdAt       DateTime @default(now())
+
+  @@index([listingId])
+}
+
+model ListingAnalytics {
+  id                   String       @id @default(cuid())
+  profileId            String?
+  profile              UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  averageSavings       Float        @default(0)
+  averagePurchasePrice Float        @default(0)
+  favoriteCategories   String       @default("[]")
+  favoriteBrands       String       @default("[]")
+  averageDistanceMiles Float        @default(0)
+  totalPurchases       Int          @default(0)
+  bestSearchTerms      String       @default("[]")
+  snapshotData         String       @default("{}")
+  createdAt            DateTime     @default(now())
+
+  @@index([profileId, createdAt])
+}
+
+model Project {
+  id                    String          @id @default(cuid())
+  profileId             String?
+  profile               UserProfile?    @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  name                  String
+  projectType           ProjectType     @default(CUSTOM)
+  description           String          @default("")
+  estimatedBudget       Float           @default(0)
+  location              String          @default("")
+  isBusiness            Boolean         @default(false)
+  industry              String          @default("")
+  timeline              String          @default("")
+  currentFunding        Float           @default(0)
+  targetCompletionDate  DateTime?
+  priority              ProjectPriority @default(MEDIUM)
+  status                String          @default("planning")
+  confidenceScore       Float           @default(50)
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  budgets               ProjectBudget[]
+  fundingSources        FundingSource[]
+  stacks                FundingStack[]
+  compatibilityChecks   CompatibilityCheck[]
+  scenarios             FundingScenario[]
+  documents             ProjectDocument[]
+  roadmaps              FundingRoadmap[]
+  snapshots             BudgetSnapshot[]
+  vaultDocuments        VaultDocument[]
+
+  @@index([profileId, status])
+  @@index([projectType])
+}
+
+model ProjectBudget {
+  id            String   @id @default(cuid())
+  projectId     String
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  totalBudget   Float    @default(0)
+  confirmedFunding Float @default(0)
+  potentialFunding Float @default(0)
+  remainingGap  Float    @default(0)
+  notes         String   @default("")
+  version       Int      @default(1)
+  createdAt     DateTime @default(now())
+
+  @@index([projectId, version])
+}
+
+model FundingSource {
+  id              String             @id @default(cuid())
+  projectId       String
+  project         Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  opportunityId   String?
+  opportunity     Opportunity?       @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  sourceType      FundingSourceType
+  name            String
+  amount          Float              @default(0)
+  valueStatus     FundingValueStatus @default(ESTIMATED)
+  applicationDeadline DateTime?
+  expectedPaymentDate DateTime?
+  reviewPeriodDays Int?
+  stackOrder      Int                @default(0)
+  cannotCombineWith String           @default("[]")
+  notes           String             @default("")
+  isActive        Boolean            @default(true)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  stackItems      FundingStackItem[]
+
+  @@index([projectId, sourceType])
+  @@index([opportunityId])
+}
+
+model FundingStack {
+  id              String   @id @default(cuid())
+  projectId       String
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name            String   @default("Default Stack")
+  equipmentCost   Float    @default(0)
+  estimatedOutOfPocket Float @default(0)
+  isRecommended   Boolean  @default(false)
+  confidenceScore Float    @default(0)
+  notes           String   @default("")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  items           FundingStackItem[]
+
+  @@index([projectId])
+}
+
+model FundingStackItem {
+  id              String        @id @default(cuid())
+  stackId         String
+  stack           FundingStack  @relation(fields: [stackId], references: [id], onDelete: Cascade)
+  fundingSourceId String
+  fundingSource   FundingSource @relation(fields: [fundingSourceId], references: [id], onDelete: Cascade)
+  sortOrder       Int           @default(0)
+  amount          Float         @default(0)
+  compatibility   CompatibilityResult @default(REQUIRES_VERIFICATION)
+  compatibilityNote String      @default("")
+
+  @@unique([stackId, fundingSourceId])
+  @@index([stackId, sortOrder])
+}
+
+model CompatibilityCheck {
+  id              String              @id @default(cuid())
+  projectId       String
+  project         Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sourceAId       String
+  sourceBId       String
+  result          CompatibilityResult
+  reason          String              @default("")
+  evidence        String              @default("")
+  createdAt       DateTime            @default(now())
+
+  @@unique([projectId, sourceAId, sourceBId])
+  @@index([projectId])
+}
+
+model FundingScenario {
+  id                    String       @id @default(cuid())
+  projectId             String
+  project               Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  scenarioType          ScenarioType @default(CUSTOM)
+  name                  String
+  estimatedMonthlyCost  Float        @default(0)
+  estimatedCashRequired Float        @default(0)
+  estimatedIncentives   Float        @default(0)
+  estimatedProjectCost  Float        @default(0)
+  estimatedTimelineDays Int?
+  sourceIds             String       @default("[]")
+  notes                 String       @default("")
+  isActive              Boolean      @default(true)
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  @@index([projectId, isActive])
+}
+
+model ProjectDocument {
+  id          String              @id @default(cuid())
+  projectId   String
+  project     Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  docType     ProjectDocumentType @default(OTHER)
+  title       String
+  description String              @default("")
+  isRequired  Boolean             @default(true)
+  isCompleted Boolean             @default(false)
+  fundingSourceId String?
+  dueDate     DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([projectId, isCompleted])
+}
+
+model FundingRoadmap {
+  id          String            @id @default(cuid())
+  projectId   String
+  project     Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  stepOrder   Int               @default(0)
+  title       String
+  description String            @default("")
+  status      RoadmapStepStatus @default(PENDING)
+  dueDate     DateTime?
+  isEditable  Boolean           @default(true)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([projectId, stepOrder])
+}
+
+model BudgetSnapshot {
+  id                String   @id @default(cuid())
+  projectId         String
+  project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  totalBudget       Float    @default(0)
+  confirmedFunding  Float    @default(0)
+  potentialFunding  Float    @default(0)
+  remainingGap      Float    @default(0)
+  estimatedOutOfPocket Float @default(0)
+  snapshotData      String   @default("{}")
+  version           Int      @default(1)
+  createdAt         DateTime @default(now())
+
+  @@index([projectId, version])
+}
+
+model VaultDocument {
+  id                 String                     @id @default(cuid())
+  profileId          String?
+  profile            UserProfile?               @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  projectId          String?
+  project            Project?                   @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  title              String
+  docType            VaultDocumentType          @default(OTHER)
+  filePath           String                     @default("")
+  source             String                     @default("user_upload")
+  sensitivityLevel   SensitivityLevel           @default(INTERNAL)
+  verificationStatus DocumentVerificationStatus @default(UNVERIFIED)
+  expirationDate     DateTime?
+  notes              String                     @default("")
+  tags               String                     @default("[]")
+  currentVersion     Int                        @default(1)
+  isEncryptedReady   Boolean                    @default(true)
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+  versions           DocumentVersion[]
+  documentTags       DocumentTag[]
+  applicationLinks   ApplicationDocument[]
+  expirations        DocumentExpiration[]
+  evidenceLogs       EvidenceLog[]
+
+  @@index([profileId, docType])
+  @@index([expirationDate])
+  @@index([sensitivityLevel])
+}
+
+model DocumentVersion {
+  id          String        @id @default(cuid())
+  documentId  String
+  document    VaultDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version     Int
+  filePath    String        @default("")
+  changeNotes String        @default("")
+  createdBy   String        @default("user")
+  createdAt   DateTime      @default(now())
+
+  @@unique([documentId, version])
+  @@index([documentId])
+}
+
+model DocumentTag {
+  id         String        @id @default(cuid())
+  documentId String
+  document   VaultDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  tag        String
+
+  @@unique([documentId, tag])
+  @@index([tag])
+}
+
+model VaultApplication {
+  id                  String                 @id @default(cuid())
+  profileId           String?
+  profile             UserProfile?           @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  opportunityId       String?
+  opportunity         Opportunity?           @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  projectId           String?
+  title               String
+  status              VaultApplicationStatus @default(DRAFT)
+  deadline            DateTime?
+  submissionInstructions String              @default("")
+  draftAnswers        String                 @default("{}")
+  reviewNotes         String                 @default("")
+  approvalStatus      String                 @default("pending")
+  userApproved        Boolean                @default(false)
+  confirmationNumber  String?
+  followUpDate        DateTime?
+  submittedAt         DateTime?
+  submittedBy         String                 @default("")
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  fields              ApplicationField[]
+  documents           ApplicationDocument[]
+  checklist           ApplicationChecklist[]
+  evidenceLogs        EvidenceLog[]
+  exportBundles       ExportBundle[]
+
+  @@index([profileId, status])
+  @@index([opportunityId])
+}
+
+model ApplicationField {
+  id            String           @id @default(cuid())
+  applicationId String
+  application   VaultApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  fieldKey      String
+  label         String
+  value         String           @default("")
+  isRequired    Boolean          @default(false)
+  isComplete    Boolean          @default(false)
+  sortOrder     Int              @default(0)
+
+  @@index([applicationId])
+}
+
+model ApplicationDocument {
+  id            String           @id @default(cuid())
+  applicationId String
+  application   VaultApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  documentId    String?
+  document        VaultDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  requirementName String
+  isRequired    Boolean          @default(true)
+  isAttached    Boolean          @default(false)
+  suggestedDocId String?
+
+  @@index([applicationId])
+}
+
+model ReusableAnswer {
+  id         String                 @id @default(cuid())
+  profileId  String?
+  profile    UserProfile?           @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  category   ReusableAnswerCategory @default(CUSTOM)
+  title      String
+  content    String
+  isActive   Boolean                @default(true)
+  usageCount Int                    @default(0)
+  createdAt  DateTime               @default(now())
+  updatedAt  DateTime               @updatedAt
+
+  @@index([profileId, category])
+}
+
+model ApplicationChecklist {
+  id            String           @id @default(cuid())
+  applicationId String
+  application   VaultApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  title         String
+  isRequired    Boolean          @default(true)
+  isCompleted   Boolean          @default(false)
+  sortOrder     Int              @default(0)
+
+  @@index([applicationId])
+}
+
+model EvidenceLog {
+  id                String           @id @default(cuid())
+  applicationId     String
+  application       VaultApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  documentId        String?
+  document          VaultDocument?   @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  eventType         String
+  submittedDate     DateTime?
+  submittedBy       String           @default("")
+  confirmationNumber String          @default("")
+  outcome           String           @default("")
+  notes             String           @default("")
+  metadata          String           @default("{}")
+  createdAt         DateTime         @default(now())
+
+  @@index([applicationId, createdAt])
+}
+
+model ExportBundle {
+  id              String             @id @default(cuid())
+  applicationId   String
+  application     VaultApplication   @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  format          ExportBundleFormat
+  title           String
+  includesSensitive Boolean          @default(false)
+  userConfirmed   Boolean            @default(false)
+  filePath        String             @default("")
+  documentIds     String             @default("[]")
+  metadata        String             @default("{}")
+  createdAt       DateTime           @default(now())
+
+  @@index([applicationId])
+}
+
+model DocumentExpiration {
+  id          String        @id @default(cuid())
+  documentId  String
+  document    VaultDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  expiresAt   DateTime
+  notifiedAt  DateTime?
+  isExpired   Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+
+  @@index([documentId])
+  @@index([expiresAt, isExpired])
+}
+
+enum SearchHistoryAction {
+  SEARCHED
+  VIEWED
+  SAVED
+  IGNORED
+  APPLIED
+}
+
+enum SavedSearchPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum DiscoveryFeedType {
+  NEW_OPPORTUNITIES
+  TRENDING
+  RECOMMENDED
+  HIGH_CONFIDENCE
+  LEGENDARY_LOOT
+  RECENTLY_UPDATED
+  NEAR_EXPIRATION
+  LOCAL_PROGRAMS
+  FAVORITE_CATEGORIES
+  PREVIOUSLY_MISSED
+}
+
+model SearchQuery {
+  id          String        @id @default(cuid())
+  profileId   String?
+  profile     UserProfile?  @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  query       String        @default("")
+  filters     String        @default("{}")
+  resultCount Int           @default(0)
+  durationMs  Int           @default(0)
+  createdAt   DateTime      @default(now())
+  results     SearchResult[]
+
+  @@index([profileId, createdAt])
+}
+
+model OpportunitySavedSearch {
+  id                String              @id @default(cuid())
+  profileId         String?
+  profile           UserProfile?        @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  name              String
+  query             String              @default("")
+  filters           String              @default("{}")
+  notificationRules String              @default("{}")
+  refreshSchedule   String              @default("DAILY")
+  priority          SavedSearchPriority @default(MEDIUM)
+  notes             String              @default("")
+  tags              String              @default("[]")
+  isActive          Boolean             @default(true)
+  lastRunAt         DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@index([profileId, isActive])
+}
+
+model SearchResult {
+  id             String      @id @default(cuid())
+  searchQueryId  String
+  searchQuery    SearchQuery @relation(fields: [searchQueryId], references: [id], onDelete: Cascade)
+  opportunityId  String
+  opportunity    Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  rank           Int         @default(0)
+  clicked        Boolean     @default(false)
+  saved          Boolean     @default(false)
+  ignored        Boolean     @default(false)
+  rankingFactors String      @default("{}")
+  createdAt      DateTime    @default(now())
+
+  @@index([searchQueryId])
+  @@index([opportunityId])
+}
+
+model SearchAnalytics {
+  id                     String   @id @default("global")
+  totalSearches          Int      @default(0)
+  totalClicks            Int      @default(0)
+  totalSaves             Int      @default(0)
+  totalApplications      Int      @default(0)
+  topCategories          String   @default("{}")
+  topQueries             String   @default("{}")
+  avgSearchToApplyDays   Float    @default(0)
+  avgResultsPerSearch    Float    @default(0)
+  clickThroughRate       Float    @default(0)
+  abandonmentRate        Float    @default(0)
+  topFilters             String   @default("{}")
+  updatedAt              DateTime @updatedAt
+}
+
+model SearchRecommendation {
+  id            String       @id @default(cuid())
+  profileId     String?
+  profile       UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  opportunityId String
+  opportunity   Opportunity  @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  reason        String
+  confidence    Int          @default(50)
+  source        String       @default("system")
+  isDismissed   Boolean      @default(false)
+  createdAt     DateTime     @default(now())
+
+  @@index([profileId, isDismissed])
+}
+
+model DiscoveryFeed {
+  id        String            @id @default(cuid())
+  profileId String?
+  profile   UserProfile?      @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  feedType  DiscoveryFeedType
+  title     String
+  items     FeedItem[]
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@index([profileId, feedType])
+}
+
+model FeedItem {
+  id            String        @id @default(cuid())
+  feedId        String
+  feed          DiscoveryFeed @relation(fields: [feedId], references: [id], onDelete: Cascade)
+  opportunityId String
+  opportunity   Opportunity   @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  reason        String        @default("")
+  sortOrder     Int           @default(0)
+  createdAt     DateTime      @default(now())
+
+  @@index([feedId, sortOrder])
+}
+
+model OpportunityCollection {
+  id          String                 @id @default(cuid())
+  slug        String                 @unique
+  name        String
+  description String                 @default("")
+  icon        String                 @default("")
+  memberships CollectionMembership[]
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+}
+
+model CollectionMembership {
+  id            String                @id @default(cuid())
+  collectionId  String
+  collection    OpportunityCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  opportunityId String
+  opportunity   Opportunity           @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  sortOrder     Int                   @default(0)
+  createdAt     DateTime              @default(now())
+
+  @@unique([collectionId, opportunityId])
+  @@index([collectionId, sortOrder])
+}
+
+model SearchHistory {
+  id            String              @id @default(cuid())
+  profileId     String?
+  profile       UserProfile?        @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  query         String              @default("")
+  filters       String              @default("{}")
+  resultCount   Int                 @default(0)
+  action        SearchHistoryAction @default(SEARCHED)
+  opportunityId String?
+  createdAt     DateTime            @default(now())
+
+  @@index([profileId, createdAt])
+  @@index([profileId, action])
+}
