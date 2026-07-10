@@ -885,6 +885,11 @@ model UserProfile {
   vaultDocuments        VaultDocument[]
   vaultApplications     VaultApplication[]
   reusableAnswers       ReusableAnswer[]
+  searchQueries         SearchQuery[]
+  opportunitySavedSearches OpportunitySavedSearch[]
+  searchHistory         SearchHistory[]
+  discoveryFeeds        DiscoveryFeed[]
+  searchRecommendations SearchRecommendation[]
 }
 
 model Source {
@@ -1002,6 +1007,10 @@ model Opportunity {
   evidence               Evidence[]
   fundingSources         FundingSource[]
   vaultApplications      VaultApplication[]
+  searchResults          SearchResult[]
+  feedItems              FeedItem[]
+  collectionMemberships  CollectionMembership[]
+  searchRecommendations  SearchRecommendation[]
   estimatedTimeMinutes  Int                 @default(0)
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
@@ -2372,4 +2381,178 @@ model DocumentExpiration {
 
   @@index([documentId])
   @@index([expiresAt, isExpired])
+}
+
+enum SearchHistoryAction {
+  SEARCHED
+  VIEWED
+  SAVED
+  IGNORED
+  APPLIED
+}
+
+enum SavedSearchPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum DiscoveryFeedType {
+  NEW_OPPORTUNITIES
+  TRENDING
+  RECOMMENDED
+  HIGH_CONFIDENCE
+  LEGENDARY_LOOT
+  RECENTLY_UPDATED
+  NEAR_EXPIRATION
+  LOCAL_PROGRAMS
+  FAVORITE_CATEGORIES
+  PREVIOUSLY_MISSED
+}
+
+model SearchQuery {
+  id          String        @id @default(cuid())
+  profileId   String?
+  profile     UserProfile?  @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  query       String        @default("")
+  filters     String        @default("{}")
+  resultCount Int           @default(0)
+  durationMs  Int           @default(0)
+  createdAt   DateTime      @default(now())
+  results     SearchResult[]
+
+  @@index([profileId, createdAt])
+}
+
+model OpportunitySavedSearch {
+  id                String              @id @default(cuid())
+  profileId         String?
+  profile           UserProfile?        @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  name              String
+  query             String              @default("")
+  filters           String              @default("{}")
+  notificationRules String              @default("{}")
+  refreshSchedule   String              @default("DAILY")
+  priority          SavedSearchPriority @default(MEDIUM)
+  notes             String              @default("")
+  tags              String              @default("[]")
+  isActive          Boolean             @default(true)
+  lastRunAt         DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@index([profileId, isActive])
+}
+
+model SearchResult {
+  id             String      @id @default(cuid())
+  searchQueryId  String
+  searchQuery    SearchQuery @relation(fields: [searchQueryId], references: [id], onDelete: Cascade)
+  opportunityId  String
+  opportunity    Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  rank           Int         @default(0)
+  clicked        Boolean     @default(false)
+  saved          Boolean     @default(false)
+  ignored        Boolean     @default(false)
+  rankingFactors String      @default("{}")
+  createdAt      DateTime    @default(now())
+
+  @@index([searchQueryId])
+  @@index([opportunityId])
+}
+
+model SearchAnalytics {
+  id                     String   @id @default("global")
+  totalSearches          Int      @default(0)
+  totalClicks            Int      @default(0)
+  totalSaves             Int      @default(0)
+  totalApplications      Int      @default(0)
+  topCategories          String   @default("{}")
+  topQueries             String   @default("{}")
+  avgSearchToApplyDays   Float    @default(0)
+  avgResultsPerSearch    Float    @default(0)
+  clickThroughRate       Float    @default(0)
+  abandonmentRate        Float    @default(0)
+  topFilters             String   @default("{}")
+  updatedAt              DateTime @updatedAt
+}
+
+model SearchRecommendation {
+  id            String       @id @default(cuid())
+  profileId     String?
+  profile       UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  opportunityId String
+  opportunity   Opportunity  @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  reason        String
+  confidence    Int          @default(50)
+  source        String       @default("system")
+  isDismissed   Boolean      @default(false)
+  createdAt     DateTime     @default(now())
+
+  @@index([profileId, isDismissed])
+}
+
+model DiscoveryFeed {
+  id        String            @id @default(cuid())
+  profileId String?
+  profile   UserProfile?      @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  feedType  DiscoveryFeedType
+  title     String
+  items     FeedItem[]
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@index([profileId, feedType])
+}
+
+model FeedItem {
+  id            String        @id @default(cuid())
+  feedId        String
+  feed          DiscoveryFeed @relation(fields: [feedId], references: [id], onDelete: Cascade)
+  opportunityId String
+  opportunity   Opportunity   @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  reason        String        @default("")
+  sortOrder     Int           @default(0)
+  createdAt     DateTime      @default(now())
+
+  @@index([feedId, sortOrder])
+}
+
+model OpportunityCollection {
+  id          String                 @id @default(cuid())
+  slug        String                 @unique
+  name        String
+  description String                 @default("")
+  icon        String                 @default("")
+  memberships CollectionMembership[]
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+}
+
+model CollectionMembership {
+  id            String                @id @default(cuid())
+  collectionId  String
+  collection    OpportunityCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  opportunityId String
+  opportunity   Opportunity           @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  sortOrder     Int                   @default(0)
+  createdAt     DateTime              @default(now())
+
+  @@unique([collectionId, opportunityId])
+  @@index([collectionId, sortOrder])
+}
+
+model SearchHistory {
+  id            String              @id @default(cuid())
+  profileId     String?
+  profile       UserProfile?        @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  query         String              @default("")
+  filters       String              @default("{}")
+  resultCount   Int                 @default(0)
+  action        SearchHistoryAction @default(SEARCHED)
+  opportunityId String?
+  createdAt     DateTime            @default(now())
+
+  @@index([profileId, createdAt])
+  @@index([profileId, action])
 }

@@ -95,6 +95,12 @@ import {
   applyReusableAnswers,
   createExportBundleForApplication,
 } from "@/lib/services/vault";
+import {
+  saveOpportunitySearch,
+  deleteSearchHistory,
+  recordResultInteraction,
+} from "@/lib/services/discovery";
+import type { SavedSearchPriority } from "@/generated/prisma/client";
 import type { DiscoveryMethod, SourceIntelligenceCategory } from "@/generated/prisma/client";
 import {
   toggleChecklistItem,
@@ -944,4 +950,45 @@ export async function exportBundleAction(
   );
   if ("error" in result) return { error: result.error };
   return { success: true, content: result.content };
+}
+
+function revalidateDiscover() {
+  revalidatePath("/discover");
+  revalidatePath("/discover/saved");
+  revalidatePath("/discover/history");
+}
+
+export async function saveOpportunitySearchAction(data: {
+  name: string;
+  query?: string;
+  filters?: Record<string, unknown>;
+  priority?: SavedSearchPriority;
+  notes?: string;
+  tags?: string[];
+}) {
+  await saveOpportunitySearch({
+    name: data.name,
+    query: data.query,
+    filters: data.filters as Parameters<typeof saveOpportunitySearch>[0]["filters"],
+    priority: data.priority,
+    notes: data.notes,
+    tags: data.tags,
+  });
+  revalidateDiscover();
+  return { success: true };
+}
+
+export async function deleteSearchHistoryAction() {
+  await deleteSearchHistory();
+  revalidatePath("/discover/history");
+}
+
+export async function recordSearchInteractionAction(
+  opportunityId: string,
+  action: "VIEWED" | "SAVED" | "IGNORED" | "APPLIED",
+  query?: string
+) {
+  await recordResultInteraction(opportunityId, action, query);
+  revalidateDiscover();
+  return { success: true };
 }
