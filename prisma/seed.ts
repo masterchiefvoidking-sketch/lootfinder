@@ -5,6 +5,7 @@ import { seedSourceIntelligenceForExisting, refreshAllSourceMetrics } from "@/li
 import { seedWealthFromExistingData } from "@/lib/services/wealth";
 import { seedMarketplaceListings } from "@/lib/services/marketplace";
 import { seedFundingProjects } from "@/lib/services/funding";
+import { seedVaultData } from "@/lib/services/vault";
 import type { OpportunityFormData } from "@/lib/validations";
 
 const sources = [
@@ -288,6 +289,7 @@ async function main() {
   await seedWealthFromExistingData();
   await seedMarketplaceListings();
   await seedFundingProjects();
+  await seedVaultData();
 }
 
 main()

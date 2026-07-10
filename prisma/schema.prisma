@@ -573,6 +573,84 @@ enum RoadmapStepStatus {
   SKIPPED
 }
 
+enum VaultDocumentType {
+  BUSINESS_REGISTRATION
+  EIN_CONFIRMATION
+  W9
+  TAX_DOCUMENT
+  INSURANCE_CERTIFICATE
+  BANK_LETTER
+  PAY_STUB
+  PROOF_OF_ADDRESS
+  UTILITY_BILL
+  QUOTE
+  INVOICE
+  RECEIPT
+  PHOTO
+  PROJECT_PLAN
+  BUSINESS_PLAN
+  LICENSE
+  PERMIT
+  LOAN_DOCUMENT
+  GRANT_APPLICATION
+  REBATE_FORM
+  AUCTION_PAPERWORK
+  CONTRACT
+  GOVERNMENT_ID
+  FINANCIAL_STATEMENT
+  OTHER
+}
+
+enum SensitivityLevel {
+  PUBLIC
+  INTERNAL
+  SENSITIVE
+  HIGHLY_SENSITIVE
+}
+
+enum DocumentVerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  EXPIRED
+}
+
+enum VaultApplicationStatus {
+  DRAFT
+  NEEDS_DOCUMENTS
+  NEEDS_REVIEW
+  READY_TO_SUBMIT
+  SUBMITTED
+  WAITING
+  APPROVED
+  DENIED
+  WITHDRAWN
+  EXPIRED
+  ARCHIVED
+}
+
+enum ReusableAnswerCategory {
+  BUSINESS_DESCRIPTION
+  MISSION_STATEMENT
+  PROJECT_DESCRIPTION
+  USE_OF_FUNDS
+  OWNER_BIO
+  REVENUE_SUMMARY
+  SERVICE_AREA
+  CUSTOMER_BASE
+  IMPACT_STATEMENT
+  NEED_STATEMENT
+  CUSTOM
+}
+
+enum ExportBundleFormat {
+  PDF
+  ZIP
+  CHECKLIST
+  COVER_SHEET
+  CSV_METADATA
+}
+
 enum ProjectDocumentType {
   BUSINESS_REGISTRATION
   TAX_DOCUMENTS
@@ -804,6 +882,9 @@ model UserProfile {
   marketplacePurchases  Purchase[]
   listingAnalytics      ListingAnalytics[]
   fundingProjects       Project[]
+  vaultDocuments        VaultDocument[]
+  vaultApplications     VaultApplication[]
+  reusableAnswers       ReusableAnswer[]
 }
 
 model Source {
@@ -920,6 +1001,7 @@ model Opportunity {
   financialEvents        FinancialEvent[]
   evidence               Evidence[]
   fundingSources         FundingSource[]
+  vaultApplications      VaultApplication[]
   estimatedTimeMinutes  Int                 @default(0)
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
@@ -1943,6 +2025,7 @@ model Project {
   documents             ProjectDocument[]
   roadmaps              FundingRoadmap[]
   snapshots             BudgetSnapshot[]
+  vaultDocuments        VaultDocument[]
 
   @@index([profileId, status])
   @@index([projectType])
@@ -2102,4 +2185,191 @@ model BudgetSnapshot {
   createdAt         DateTime @default(now())
 
   @@index([projectId, version])
+}
+
+model VaultDocument {
+  id                 String                     @id @default(cuid())
+  profileId          String?
+  profile            UserProfile?               @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  projectId          String?
+  project            Project?                   @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  title              String
+  docType            VaultDocumentType          @default(OTHER)
+  filePath           String                     @default("")
+  source             String                     @default("user_upload")
+  sensitivityLevel   SensitivityLevel           @default(INTERNAL)
+  verificationStatus DocumentVerificationStatus @default(UNVERIFIED)
+  expirationDate     DateTime?
+  notes              String                     @default("")
+  tags               String                     @default("[]")
+  currentVersion     Int                        @default(1)
+  isEncryptedReady   Boolean                    @default(true)
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+  versions           DocumentVersion[]
+  documentTags       DocumentTag[]
+  applicationLinks   ApplicationDocument[]
+  expirations        DocumentExpiration[]
+  evidenceLogs       EvidenceLog[]
+
+  @@index([profileId, docType])
+  @@index([expirationDate])
+  @@index([sensitivityLevel])
+}
+
+model DocumentVersion {
+  id          String        @id @default(cuid())
+  documentId  String
+  document    VaultDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version     Int
+  filePath    String        @default("")
+  changeNotes String        @default("")
+  createdBy   String        @default("user")
+  createdAt   DateTime      @default(now())
+
+  @@unique([documentId, version])
+  @@index([documentId])
+}
+
+model DocumentTag {
+  id         String        @id @default(cuid())
+  documentId String
+  document   VaultDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  tag        String
+
+  @@unique([documentId, tag])
+  @@index([tag])
+}
+
+model VaultApplication {
+  id                  String                 @id @default(cuid())
+  profileId           String?
+  profile             UserProfile?           @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  opportunityId       String?
+  opportunity         Opportunity?           @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  projectId           String?
+  title               String
+  status              VaultApplicationStatus @default(DRAFT)
+  deadline            DateTime?
+  submissionInstructions String              @default("")
+  draftAnswers        String                 @default("{}")
+  reviewNotes         String                 @default("")
+  approvalStatus      String                 @default("pending")
+  userApproved        Boolean                @default(false)
+  confirmationNumber  String?
+  followUpDate        DateTime?
+  submittedAt         DateTime?
+  submittedBy         String                 @default("")
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  fields              ApplicationField[]
+  documents           ApplicationDocument[]
+  checklist           ApplicationChecklist[]
+  evidenceLogs        EvidenceLog[]
+  exportBundles       ExportBundle[]
+
+  @@index([profileId, status])
+  @@index([opportunityId])
+}
+
+model ApplicationField {
+  id            String           @id @default(cuid())
+  applicationId String
+  application   VaultApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  fieldKey      String
+  label         String
+  value         String           @default("")
+  isRequired    Boolean          @default(false)
+  isComplete    Boolean          @default(false)
+  sortOrder     Int              @default(0)
+
+  @@index([applicationId])
+}
+
+model ApplicationDocument {
+  id            String           @id @default(cuid())
+  applicationId String
+  application   VaultApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  documentId    String?
+  document        VaultDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  requirementName String
+  isRequired    Boolean          @default(true)
+  isAttached    Boolean          @default(false)
+  suggestedDocId String?
+
+  @@index([applicationId])
+}
+
+model ReusableAnswer {
+  id         String                 @id @default(cuid())
+  profileId  String?
+  profile    UserProfile?           @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  category   ReusableAnswerCategory @default(CUSTOM)
+  title      String
+  content    String
+  isActive   Boolean                @default(true)
+  usageCount Int                    @default(0)
+  createdAt  DateTime               @default(now())
+  updatedAt  DateTime               @updatedAt
+
+  @@index([profileId, category])
+}
+
+model ApplicationChecklist {
+  id            String           @id @default(cuid())
+  applicationId String
+  application   VaultApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  title         String
+  isRequired    Boolean          @default(true)
+  isCompleted   Boolean          @default(false)
+  sortOrder     Int              @default(0)
+
+  @@index([applicationId])
+}
+
+model EvidenceLog {
+  id                String           @id @default(cuid())
+  applicationId     String
+  application       VaultApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  documentId        String?
+  document          VaultDocument?   @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  eventType         String
+  submittedDate     DateTime?
+  submittedBy       String           @default("")
+  confirmationNumber String          @default("")
+  outcome           String           @default("")
+  notes             String           @default("")
+  metadata          String           @default("{}")
+  createdAt         DateTime         @default(now())
+
+  @@index([applicationId, createdAt])
+}
+
+model ExportBundle {
+  id              String             @id @default(cuid())
+  applicationId   String
+  application     VaultApplication   @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  format          ExportBundleFormat
+  title           String
+  includesSensitive Boolean          @default(false)
+  userConfirmed   Boolean            @default(false)
+  filePath        String             @default("")
+  documentIds     String             @default("[]")
+  metadata        String             @default("{}")
+  createdAt       DateTime           @default(now())
+
+  @@index([applicationId])
+}
+
+model DocumentExpiration {
+  id          String        @id @default(cuid())
+  documentId  String
+  document    VaultDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  expiresAt   DateTime
+  notifiedAt  DateTime?
+  isExpired   Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+
+  @@index([documentId])
+  @@index([expiresAt, isExpired])
 }

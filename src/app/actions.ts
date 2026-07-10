@@ -89,6 +89,12 @@ import {
   toggleDocumentComplete,
   generateFundingExport,
 } from "@/lib/services/funding";
+import {
+  uploadDocument,
+  setUserApproval,
+  applyReusableAnswers,
+  createExportBundleForApplication,
+} from "@/lib/services/vault";
 import type { DiscoveryMethod, SourceIntelligenceCategory } from "@/generated/prisma/client";
 import {
   toggleChecklistItem,
@@ -889,4 +895,53 @@ export async function toggleDocumentAction(docId: string, isCompleted: boolean) 
 
 export async function exportFundingAction(projectId: string, format: "csv" | "summary" = "csv") {
   return generateFundingExport(projectId, format);
+}
+
+function revalidateVault() {
+  revalidatePath("/vault");
+}
+
+export async function uploadDocumentAction(data: {
+  title: string;
+  docType: string;
+  expirationDate?: string;
+  tags?: string[];
+}) {
+  await uploadDocument({
+    title: data.title,
+    docType: data.docType as Parameters<typeof uploadDocument>[0]["docType"],
+    expirationDate: data.expirationDate ? new Date(data.expirationDate) : undefined,
+    tags: data.tags,
+  });
+  revalidateVault();
+  return { success: true };
+}
+
+export async function setUserApprovalAction(applicationId: string, approved: boolean) {
+  await setUserApproval(applicationId, approved);
+  revalidatePath(`/vault/${applicationId}`);
+  revalidateVault();
+  return { success: true };
+}
+
+export async function applyReusableAnswersAction(applicationId: string) {
+  await applyReusableAnswers(applicationId);
+  revalidatePath(`/vault/${applicationId}`);
+  return { success: true };
+}
+
+export async function exportBundleAction(
+  applicationId: string,
+  format: "CSV_METADATA" | "CHECKLIST" | "PDF" | "ZIP" | "COVER_SHEET",
+  includeSensitive: boolean,
+  userConfirmed: boolean
+) {
+  const result = await createExportBundleForApplication(
+    applicationId,
+    format,
+    includeSensitive,
+    userConfirmed
+  );
+  if ("error" in result) return { error: result.error };
+  return { success: true, content: result.content };
 }

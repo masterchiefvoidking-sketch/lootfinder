@@ -23,6 +23,7 @@ import {
   Wallet,
   Store,
   Layers,
+  FolderLock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +43,7 @@ const sidebarLinks = [
   { href: "/wealth", label: "Wealth", icon: Wallet },
   { href: "/marketplace", label: "Marketplace", icon: Store },
   { href: "/funding", label: "Funding", icon: Layers },
+  { href: "/vault", label: "Vault", icon: FolderLock },
   { href: "/automations", label: "Automations", icon: Bot },
   { href: "/reports", label: "Reports", icon: BarChart3 },
   { href: "/sources", label: "Sources", icon: Database },
