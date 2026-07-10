@@ -1117,3 +1117,39 @@ export async function processFileImportAction(fileName: string, content: string)
     return { error: err instanceof Error ? err.message : "Import failed" };
   }
 }
+
+export async function scanRadarAction() {
+  const { scanAllWatchlists } = await import("@/lib/services/radar");
+  const result = await scanAllWatchlists();
+  revalidatePath("/radar");
+  revalidatePath("/radar/alerts");
+  return { success: true, ...result };
+}
+
+export async function createWatchlistAction(data: {
+  name: string;
+  description?: string;
+  category?: string;
+}) {
+  const { createWatchlist } = await import("@/lib/services/radar");
+  await createWatchlist(data);
+  revalidatePath("/radar");
+  revalidatePath("/radar/watchlists");
+  return { success: true };
+}
+
+export async function updateRadarSettingsAction(updates: {
+  digestMode?: string;
+  quietHoursMode?: string;
+  quietStartHour?: number;
+  quietEndHour?: number;
+  minValueThreshold?: number;
+  emergencyOnly?: boolean;
+  verifiedOnly?: boolean;
+}) {
+  const { updateRadarSettings } = await import("@/lib/services/radar");
+  await updateRadarSettings(updates as Parameters<typeof updateRadarSettings>[0]);
+  revalidatePath("/radar");
+  revalidatePath("/radar/settings");
+  return { success: true };
+}

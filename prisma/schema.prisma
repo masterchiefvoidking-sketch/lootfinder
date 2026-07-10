@@ -986,6 +986,10 @@ model UserProfile {
   connectors            Connector[]
   connectorCredentials  ConnectorCredential[]
   connectorPermissions  ConnectorPermission[]
+  radarWatchlists       RadarWatchlist[]
+  radarRules            RadarRule[]
+  radarDigests          RadarDigest[]
+  radarSettings         RadarSettings?
 }
 
 model Source {
@@ -1043,6 +1047,8 @@ model Source {
   verifications          SourceVerification[]
   healthSnapshots        SourceHealth[]
   listings               Listing[]
+  sourceSnapshots        SourceSnapshot[]
+  radarWatchItems        RadarWatchItem[]
 }
 
 model Opportunity {
@@ -1112,6 +1118,10 @@ model Opportunity {
   primaryAlternatives    AlternativeOpportunity[] @relation("PrimaryOpportunity")
   alternativeFor         AlternativeOpportunity[] @relation("AlternativeOpportunity")
   priorityScores         PriorityScore[]
+  radarEvents            RadarEvent[]
+  opportunityDiffs       OpportunityDiff[]
+  changeSnapshots        ChangeSnapshot[]
+  radarWatchItems        RadarWatchItem[]
   estimatedTimeMinutes  Int                 @default(0)
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
@@ -3511,4 +3521,250 @@ model SyncConflict {
   createdAt     DateTime               @default(now())
 
   @@index([syncId, resolution])
+}
+
+// --- Opportunity Radar & Watchtower ---
+
+enum RadarChangeType {
+  NEW_OPPORTUNITY
+  OPPORTUNITY_UPDATED
+  DEADLINE_CHANGED
+  FUNDING_CHANGED
+  ELIGIBILITY_CHANGED
+  REQUIREMENTS_CHANGED
+  PROGRAM_REOPENED
+  PROGRAM_CLOSED
+  PRICE_REDUCED
+  INVENTORY_INCREASED
+  INVENTORY_DECREASED
+  RISK_INCREASED
+  RISK_REDUCED
+  TERMS_UPDATED
+  OFFICIAL_ANNOUNCEMENT
+}
+
+enum ChangeSeverity {
+  CRITICAL
+  IMPORTANT
+  USEFUL
+  MINOR
+  INFORMATIONAL
+  IGNORE
+}
+
+enum DigestMode {
+  IMMEDIATE
+  MORNING_BRIEF
+  EVENING_BRIEF
+  DAILY_SUMMARY
+  WEEKLY_SUMMARY
+  MONTHLY_REPORT
+}
+
+enum TrendDirection {
+  INCREASING
+  DECREASING
+  STABLE
+  SEASONAL
+}
+
+enum TrendObservationType {
+  HISTORICAL
+  FORECAST
+}
+
+enum QuietHoursMode {
+  OFF
+  WORKING_HOURS
+  WEEKENDS
+  VACATION
+  EMERGENCY_ONLY
+  CUSTOM
+}
+
+model RadarWatchlist {
+  id            String   @id @default(cuid())
+  profileId     String?
+  profile       UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  name          String
+  description   String   @default("")
+  category      String   @default("")
+  filters       String   @default("{}")
+  isActive      Boolean  @default(true)
+  lastCheckedAt DateTime?
+  itemCount     Int      @default(0)
+  alertCount    Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  items         RadarWatchItem[]
+  events        RadarEvent[]
+  rules         RadarRule[]
+
+  @@index([profileId, isActive])
+  @@index([category])
+}
+
+model RadarWatchItem {
+  id            String   @id @default(cuid())
+  watchlistId   String
+  watchlist     RadarWatchlist @relation(fields: [watchlistId], references: [id], onDelete: Cascade)
+  opportunityId String?
+  opportunity   Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  sourceId      String?
+  source        Source?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  listingId     String?
+  title         String   @default("")
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  @@index([watchlistId])
+  @@index([opportunityId])
+}
+
+model RadarEvent {
+  id              String          @id @default(cuid())
+  watchlistId     String?
+  watchlist       RadarWatchlist? @relation(fields: [watchlistId], references: [id], onDelete: SetNull)
+  opportunityId   String?
+  opportunity     Opportunity?    @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  changeType      RadarChangeType
+  severity        ChangeSeverity  @default(USEFUL)
+  priorityScore   Int             @default(0)
+  title           String
+  summary         String          @default("")
+  recommendation  String          @default("")
+  impact          String          @default("")
+  isRead          Boolean         @default(false)
+  isSuppressed    Boolean         @default(false)
+  isDelivered     Boolean         @default(false)
+  createdAt       DateTime        @default(now())
+  diffs           OpportunityDiff[]
+  alertHistory    AlertHistory[]
+
+  @@index([severity, createdAt])
+  @@index([opportunityId, createdAt])
+  @@index([watchlistId, createdAt])
+  @@index([isRead, priorityScore])
+}
+
+model OpportunityDiff {
+  id            String     @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  radarEventId  String?
+  radarEvent    RadarEvent? @relation(fields: [radarEventId], references: [id], onDelete: SetNull)
+  field         String
+  label         String     @default("")
+  beforeValue   String     @default("")
+  afterValue    String     @default("")
+  changeAmount  Float?
+  impact        String     @default("")
+  diffType      String     @default("modified")
+  createdAt     DateTime   @default(now())
+
+  @@index([opportunityId, createdAt])
+  @@index([radarEventId])
+}
+
+model RadarTrend {
+  id              String               @id @default(cuid())
+  profileId       String?
+  category        String               @default("")
+  metric          String
+  direction       TrendDirection
+  observationType TrendObservationType @default(HISTORICAL)
+  title           String
+  description     String               @default("")
+  value           Float                @default(0)
+  changePercent   Float                @default(0)
+  period          String               @default("30d")
+  recordedAt      DateTime             @default(now())
+
+  @@index([category, recordedAt])
+  @@index([profileId])
+}
+
+model RadarDigest {
+  id          String     @id @default(cuid())
+  profileId   String?
+  profile     UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  digestMode  DigestMode
+  title       String
+  content     String     @default("{}")
+  summary     String     @default("")
+  eventCount  Int        @default(0)
+  deliveredAt DateTime?
+  createdAt   DateTime   @default(now())
+
+  @@index([profileId, digestMode, createdAt])
+}
+
+model RadarRule {
+  id          String   @id @default(cuid())
+  profileId   String?
+  profile     UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  watchlistId String?
+  watchlist   RadarWatchlist? @relation(fields: [watchlistId], references: [id], onDelete: SetNull)
+  name        String
+  condition   String   @default("{}")
+  explanation String   @default("")
+  isActive    Boolean  @default(true)
+  priority    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([profileId, isActive])
+  @@index([watchlistId])
+}
+
+model AlertHistory {
+  id           String    @id @default(cuid())
+  radarEventId String
+  radarEvent   RadarEvent @relation(fields: [radarEventId], references: [id], onDelete: Cascade)
+  profileId    String?
+  deliveredAt  DateTime  @default(now())
+  channel      String    @default("in_app")
+  wasSuppressed Boolean  @default(false)
+  snoozedUntil DateTime?
+  digestMode   DigestMode?
+
+  @@index([profileId, deliveredAt])
+  @@index([radarEventId])
+}
+
+model ChangeSnapshot {
+  id            String      @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  snapshot      String      @default("{}")
+  capturedAt    DateTime    @default(now())
+
+  @@index([opportunityId, capturedAt])
+}
+
+model SourceSnapshot {
+  id         String   @id @default(cuid())
+  sourceId   String
+  source     Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  snapshot   String   @default("{}")
+  capturedAt DateTime @default(now())
+
+  @@index([sourceId, capturedAt])
+}
+
+model RadarSettings {
+  id              String         @id @default(cuid())
+  profileId       String?        @unique
+  profile         UserProfile?   @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  digestMode      DigestMode     @default(DAILY_SUMMARY)
+  quietHoursMode  QuietHoursMode @default(OFF)
+  quietStartHour  Int            @default(22)
+  quietEndHour    Int            @default(7)
+  minValueThreshold Float        @default(0)
+  maxDistanceMiles  Int          @default(0)
+  maxPaperworkHours Float        @default(0)
+  verifiedOnly    Boolean        @default(false)
+  emergencyOnly   Boolean        @default(false)
+  customSchedule  String         @default("{}")
+  updatedAt       DateTime       @updatedAt
 }
