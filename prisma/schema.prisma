@@ -1103,6 +1103,8 @@ model Opportunity {
   searchRecommendations  SearchRecommendation[]
   projectOpportunities   ProjectOpportunity[]
   projectTasks           ProjectTask[]
+  primaryAlternatives    AlternativeOpportunity[] @relation("PrimaryOpportunity")
+  alternativeFor         AlternativeOpportunity[] @relation("AlternativeOpportunity")
   estimatedTimeMinutes  Int                 @default(0)
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
@@ -2795,4 +2797,219 @@ model ProjectReport {
   createdAt  DateTime          @default(now())
 
   @@index([projectId, reportType])
+}
+
+enum GraphNodeType {
+  OPPORTUNITY
+  ORGANIZATION
+  GOVERNMENT_AGENCY
+  BUSINESS
+  FOUNDATION
+  BANK
+  CREDIT_UNION
+  UTILITY
+  MANUFACTURER
+  SUPPLIER
+  RETAILER
+  PROPERTY
+  VEHICLE
+  EQUIPMENT
+  CONSTRUCTION_MATERIAL
+  INDUSTRY
+  BUSINESS_TYPE
+  PROJECT
+  LOCATION
+  PROGRAM
+  TAX_CREDIT
+  GRANT
+  LOAN
+  REBATE
+  COUPON
+  MARKETPLACE_LISTING
+  AUCTION
+  DOCUMENT
+  TASK
+  ASSET
+  USER_GOAL
+}
+
+enum GraphEdgeType {
+  FUNDS
+  OFFERS
+  REQUIRES
+  REPLACES
+  COMPLEMENTS
+  RELATED_TO
+  LOCATED_IN
+  AVAILABLE_IN
+  MANAGED_BY
+  PROVIDED_BY
+  COMPATIBLE_WITH
+  POTENTIALLY_COMPATIBLE_WITH
+  SUPERSEDES
+  DEPENDS_ON
+  EXPIRES_BEFORE
+  FREQUENTLY_USED_TOGETHER
+  FREQUENTLY_VIEWED_TOGETHER
+  USER_SELECTED_TOGETHER
+  USER_COMPLETED_TOGETHER
+}
+
+enum RelationshipConfidence {
+  CONFIRMED
+  LIKELY
+  POSSIBLE
+}
+
+enum EvidenceType {
+  OBSERVED
+  INFERRED
+  USER_REPORTED
+  OFFICIAL
+}
+
+model GraphNode {
+  id          String        @id @default(cuid())
+  nodeType    GraphNodeType
+  label       String
+  externalId  String        @default("")
+  description String        @default("")
+  metadata    String        @default("{}")
+  country     String        @default("")
+  state       String        @default("")
+  city        String        @default("")
+  zipCode     String        @default("")
+  industry    String        @default("")
+  latitude    Float?
+  longitude   Float?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  outgoingEdges GraphEdge[] @relation("EdgeSource")
+  incomingEdges GraphEdge[] @relation("EdgeTarget")
+
+  @@index([nodeType, externalId])
+  @@index([industry])
+  @@index([state, city])
+}
+
+model GraphEdge {
+  id              String                 @id @default(cuid())
+  sourceNodeId    String
+  sourceNode      GraphNode              @relation("EdgeSource", fields: [sourceNodeId], references: [id], onDelete: Cascade)
+  targetNodeId    String
+  targetNode      GraphNode              @relation("EdgeTarget", fields: [targetNodeId], references: [id], onDelete: Cascade)
+  edgeType        GraphEdgeType
+  confidence      RelationshipConfidence @default(POSSIBLE)
+  isObserved      Boolean                @default(false)
+  reason          String                 @default("")
+  source          String                 @default("")
+  lastVerifiedAt  DateTime?
+  metadata        String                 @default("{}")
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  evidence        RelationshipEvidence[]
+  history         RelationshipHistory[]
+
+  @@unique([sourceNodeId, targetNodeId, edgeType])
+  @@index([sourceNodeId, edgeType])
+  @@index([targetNodeId])
+  @@index([confidence])
+}
+
+model RelationshipEvidence {
+  id           String                 @id @default(cuid())
+  edgeId       String
+  edge         GraphEdge              @relation(fields: [edgeId], references: [id], onDelete: Cascade)
+  evidenceType EvidenceType
+  description  String
+  sourceUrl    String                 @default("")
+  observedAt   DateTime               @default(now())
+
+  @@index([edgeId])
+}
+
+model OpportunityChain {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String   @default("")
+  goalType    String   @default("")
+  steps       String   @default("[]")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Dependency {
+  id           String   @id @default(cuid())
+  sourceNodeId String
+  targetNodeId String
+  label        String
+  sortOrder    Int      @default(0)
+  isRequired   Boolean  @default(true)
+  confidence   RelationshipConfidence @default(LIKELY)
+  createdAt    DateTime @default(now())
+
+  @@index([sourceNodeId, sortOrder])
+}
+
+model AlternativeOpportunity {
+  id                      String                 @id @default(cuid())
+  opportunityId           String
+  opportunity             Opportunity            @relation("PrimaryOpportunity", fields: [opportunityId], references: [id], onDelete: Cascade)
+  alternativeOpportunityId  String
+  alternativeOpportunity    Opportunity            @relation("AlternativeOpportunity", fields: [alternativeOpportunityId], references: [id], onDelete: Cascade)
+  reason                  String
+  confidence              RelationshipConfidence @default(POSSIBLE)
+  explanation             String                 @default("")
+  createdAt               DateTime               @default(now())
+
+  @@unique([opportunityId, alternativeOpportunityId])
+  @@index([opportunityId])
+}
+
+model IndustryMap {
+  id                    String   @id @default(cuid())
+  industry              String
+  slug                  String   @unique
+  name                  String
+  description           String   @default("")
+  opportunityCategories String   @default("[]")
+  keywords              String   @default("[]")
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([industry])
+}
+
+model GoalTemplate {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String   @default("")
+  goalType    String
+  chainSlug   String   @default("")
+  steps       String   @default("[]")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model KnowledgeSnapshot {
+  id           String   @id @default(cuid())
+  nodeCount    Int      @default(0)
+  edgeCount    Int      @default(0)
+  snapshotData String   @default("{}")
+  createdAt    DateTime @default(now())
+}
+
+model RelationshipHistory {
+  id                 String                 @id @default(cuid())
+  edgeId             String
+  edge               GraphEdge              @relation(fields: [edgeId], references: [id], onDelete: Cascade)
+  previousConfidence RelationshipConfidence
+  newConfidence      RelationshipConfidence
+  reason             String                 @default("")
+  changedAt          DateTime               @default(now())
+
+  @@index([edgeId, changedAt])
 }
