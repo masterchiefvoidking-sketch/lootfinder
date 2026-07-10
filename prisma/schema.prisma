@@ -980,6 +980,9 @@ model UserProfile {
   searchHistory         SearchHistory[]
   discoveryFeeds        DiscoveryFeed[]
   searchRecommendations SearchRecommendation[]
+  executiveDashboards   ExecutiveDashboard[]
+  executiveNotifications ExecutiveNotification[]
+  dashboardLayouts      DashboardLayout[]
 }
 
 model Source {
@@ -1105,6 +1108,7 @@ model Opportunity {
   projectTasks           ProjectTask[]
   primaryAlternatives    AlternativeOpportunity[] @relation("PrimaryOpportunity")
   alternativeFor         AlternativeOpportunity[] @relation("AlternativeOpportunity")
+  priorityScores         PriorityScore[]
   estimatedTimeMinutes  Int                 @default(0)
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
@@ -3012,4 +3016,198 @@ model RelationshipHistory {
   changedAt          DateTime               @default(now())
 
   @@index([edgeId, changedAt])
+}
+
+enum ExecutiveWidgetType {
+  OPPORTUNITIES_ACTION
+  LEGENDARY_LOOT
+  EXPIRING_WEEK
+  APPLICATIONS_PROGRESS
+  FINANCIAL_IMPACT
+  CONFIRMED_VALUE
+  ACTIVE_PROJECTS
+  FUNDING_PIPELINE
+  MARKETPLACE_DEALS
+  AUTOMATION_STATUS
+  UPCOMING_DEADLINES
+  SYSTEM_HEALTH
+  DAILY_BRIEFING
+  GOAL_TRACKER
+  RISK_CENTER
+  DECISION_QUEUE
+  INTELLIGENCE_FEED
+}
+
+enum ExecutiveBriefType {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum ExecutiveReportType {
+  DAILY_BRIEF
+  WEEKLY_BRIEF
+  MONTHLY_SUMMARY
+  PROJECT_SUMMARY
+  FUNDING_SUMMARY
+  OPPORTUNITY_SUMMARY
+  MARKETPLACE_SUMMARY
+  RISK_SUMMARY
+  AUTOMATION_SUMMARY
+  PORTFOLIO_SUMMARY
+}
+
+enum DecisionQueueStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  DEFERRED
+  COMPLETED
+}
+
+enum ExecutiveNotificationPriority {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+  INFORMATIONAL
+}
+
+model ExecutiveDashboard {
+  id        String   @id @default(cuid())
+  profileId String?
+  profile   UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  name      String   @default("Default")
+  isDefault Boolean  @default(true)
+  widgets   ExecutiveWidget[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([profileId, isDefault])
+}
+
+model ExecutiveWidget {
+  id          String              @id @default(cuid())
+  dashboardId String
+  dashboard   ExecutiveDashboard  @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  widgetType  ExecutiveWidgetType
+  title       String              @default("")
+  sortOrder   Int                 @default(0)
+  columnSpan  Int                 @default(1)
+  rowSpan     Int                 @default(1)
+  isVisible   Boolean             @default(true)
+  config      String              @default("{}")
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([dashboardId, sortOrder])
+}
+
+model DashboardLayout {
+  id        String   @id @default(cuid())
+  profileId String?
+  profile   UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  layout    String   @default("[]")
+  theme     String   @default("default")
+  quickActions String @default("[]")
+  updatedAt DateTime @updatedAt
+}
+
+model ExecutiveBrief {
+  id              String             @id @default(cuid())
+  profileId       String?
+  briefType       ExecutiveBriefType
+  title           String
+  content         String             @default("{}")
+  summary         String             @default("")
+  estimatedValue  Float              @default(0)
+  estimatedMinutes Int               @default(0)
+  createdAt       DateTime           @default(now())
+
+  @@index([profileId, briefType, createdAt])
+}
+
+model ExecutiveNotification {
+  id          String                      @id @default(cuid())
+  profileId   String?
+  profile     UserProfile?                @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  priority    ExecutiveNotificationPriority @default(MEDIUM)
+  title       String
+  message     String                      @default("")
+  category    String                      @default("")
+  relatedType String                      @default("")
+  relatedId   String                      @default("")
+  isRead      Boolean                     @default(false)
+  isDismissed Boolean                     @default(false)
+  snoozedUntil DateTime?
+  createdAt   DateTime                    @default(now())
+
+  @@index([profileId, isRead, priority])
+}
+
+model ExecutiveReport {
+  id         String              @id @default(cuid())
+  profileId  String?
+  reportType ExecutiveReportType
+  title      String
+  content    String              @default("{}")
+  format     String              @default("JSON")
+  createdAt  DateTime            @default(now())
+
+  @@index([profileId, reportType, createdAt])
+}
+
+model PriorityScore {
+  id            String   @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  totalScore    Int      @default(0)
+  factors       String   @default("{}")
+  explanation   String   @default("")
+  computedAt    DateTime @default(now())
+
+  @@index([opportunityId, computedAt])
+  @@index([totalScore])
+}
+
+model DecisionQueue {
+  id          String              @id @default(cuid())
+  profileId   String?
+  title       String
+  description String              @default("")
+  actionType  String
+  relatedType String              @default("")
+  relatedId   String              @default("")
+  status      DecisionQueueStatus @default(PENDING)
+  priority    ExecutiveNotificationPriority @default(HIGH)
+  metadata    String              @default("{}")
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([profileId, status])
+}
+
+model SystemHealth {
+  id              String   @id @default("global")
+  status          String   @default("healthy")
+  opportunityCount Int     @default(0)
+  projectCount    Int      @default(0)
+  automationCount Int      @default(0)
+  connectorStatus String   @default("{}")
+  lastIndexedAt   DateTime?
+  metrics         String   @default("{}")
+  updatedAt       DateTime @updatedAt
+}
+
+model ExecutiveMetric {
+  id        String   @id @default(cuid())
+  metricKey String
+  value     Float    @default(0)
+  confirmed Float    @default(0)
+  estimated Float    @default(0)
+  period    String   @default("all")
+  metadata  String   @default("{}")
+  recordedAt DateTime @default(now())
+
+  @@index([metricKey, period, recordedAt])
 }

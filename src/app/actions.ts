@@ -1046,3 +1046,37 @@ export async function generateProjectReportAction(
   if ("error" in result) return { error: result.error };
   return { success: true, content: result.content };
 }
+
+export async function dismissEccNotificationAction(id: string) {
+  const { dismissNotification } = await import("@/lib/services/ecc");
+  await dismissNotification(id);
+  revalidatePath("/");
+  return { success: true };
+}
+
+export async function snoozeEccNotificationAction(id: string, hours: number) {
+  const { snoozeNotification } = await import("@/lib/services/ecc");
+  const until = new Date(Date.now() + hours * 60 * 60 * 1000);
+  await snoozeNotification(id, until);
+  revalidatePath("/");
+  return { success: true };
+}
+
+export async function resolveEccDecisionAction(
+  id: string,
+  status: "APPROVED" | "REJECTED" | "DEFERRED"
+) {
+  const { resolveDecision } = await import("@/lib/services/ecc");
+  await resolveDecision(id, status);
+  revalidatePath("/");
+  revalidatePath("/ecc/decisions");
+  return { success: true };
+}
+
+export async function saveEccWidgetLayoutAction(layout: string) {
+  const { saveWidgetLayout } = await import("@/lib/services/ecc");
+  const widgets = JSON.parse(layout);
+  await saveWidgetLayout(widgets);
+  revalidatePath("/");
+  return { success: true };
+}

@@ -9,6 +9,7 @@ import { seedVaultData } from "@/lib/services/vault";
 import { seedDiscoveryData } from "@/lib/services/discovery";
 import { seedPlannerProjects } from "@/lib/services/planner";
 import { seedOinData } from "@/lib/services/oin";
+import { seedEccData } from "@/lib/services/ecc";
 import type { OpportunityFormData } from "@/lib/validations";
 
 const sources = [
@@ -296,6 +297,7 @@ async function main() {
   await seedDiscoveryData();
   await seedPlannerProjects();
   await seedOinData();
+  await seedEccData();
 }
 
 main()

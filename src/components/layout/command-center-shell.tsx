@@ -30,7 +30,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const sidebarLinks = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/", label: "Command Center", icon: LayoutDashboard },
   { href: "/discover", label: "Discover", icon: Compass },
   { href: "/projects", label: "Projects", icon: FolderKanban },
   { href: "/network", label: "Network", icon: Network },

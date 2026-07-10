@@ -1,55 +1,32 @@
-import { Suspense } from "react";
 import Link from "next/link";
-import {
-  getCommandCenterStats,
-  searchOpportunities,
-} from "@/lib/services/command-center";
+import { getExecutiveDashboard } from "@/lib/services/ecc";
 import { getActiveProfile } from "@/lib/services/profile";
-import { getDueDashboardReminders } from "@/lib/services/reminders";
-import { StatWidget, formatStatCurrency } from "@/components/command-center/stat-widget";
-import { SearchBar } from "@/components/command-center/search-bar";
-import { OpportunityList } from "@/components/command-center/opportunity-list";
+import { EccDashboard, EccSearchBar } from "@/components/ecc/ecc-dashboard";
 import { Card, CardContent } from "@/components/ui/card";
-import { parseFiltersFromSearchParams } from "@/lib/command-center/filters";
 import { PROFILE_TYPE_LABELS } from "@/lib/constants";
-import {
-  Target,
-  Sparkles,
-  Clock,
-  FileText,
-  DollarSign,
-  Trophy,
-  BarChart3,
-  Zap,
-  TrendingUp,
-  User,
-  Bell,
-} from "lucide-react";
+import { User, Bell, LayoutDashboard } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function DashboardPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const params = await searchParams;
-  const filters = parseFiltersFromSearchParams(params);
-  const [stats, search, activeProfile, reminders] = await Promise.all([
-    getCommandCenterStats(),
-    searchOpportunities(filters),
+export default async function ExecutiveCommandCenterPage() {
+  const [data, activeProfile] = await Promise.all([
+    getExecutiveDashboard(),
     getActiveProfile(),
-    getDueDashboardReminders(),
   ]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-bold">Command Center</h1>
-        <p className="text-muted-foreground text-sm">
-          Your operational hub — discover, evaluate, organize, and win loot.
+        <h1 className="text-2xl font-bold flex items-center gap-2">
+          <LayoutDashboard className="h-6 w-6 text-primary" />
+          Executive Command Center
+        </h1>
+        <p className="text-muted-foreground text-sm max-w-3xl">
+          What matters, what changed, and what to do next — your mission control for LootFinder.
         </p>
       </div>
+
+      <EccSearchBar />
 
       {activeProfile && (
         <Card className="border-primary/30 bg-primary/5">
@@ -62,20 +39,20 @@ export default async function DashboardPage({
               </span>
             </div>
             <Link href="/profile" className="text-primary hover:underline text-xs">
-              Settings →
+              Personalization →
             </Link>
           </CardContent>
         </Card>
       )}
 
-      {reminders.length > 0 && (
+      {data.reminders.length > 0 && (
         <Card className="border-yellow-500/30">
           <CardContent className="py-3 space-y-1">
             <p className="text-sm font-medium flex items-center gap-2">
               <Bell className="h-4 w-4 text-yellow-400" />
               Upcoming reminders
             </p>
-            {reminders.slice(0, 3).map((r) => (
+            {data.reminders.slice(0, 3).map((r) => (
               <p key={r.id} className="text-xs text-muted-foreground">
                 {r.title} — {r.dueAt.toLocaleDateString()}
                 {r.opportunity && (
@@ -89,34 +66,19 @@ export default async function DashboardPage({
         </Card>
       )}
 
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-        <StatWidget icon={Target} label="Total Opportunities" value={stats.total} />
-        <StatWidget icon={Sparkles} label="New Today" value={stats.newToday} accent />
-        <StatWidget icon={Zap} label="Legendary Loot" value={stats.legendary} accent />
-        <StatWidget icon={Clock} label="Expiring Soon" value={stats.expiringSoon} />
-        <StatWidget icon={FileText} label="Active Applications" value={stats.activeApplications} />
-        <StatWidget icon={DollarSign} label="Est. Potential Value" value={formatStatCurrency(stats.estimatedPotential)} />
-        <StatWidget icon={Trophy} label="Total Won Value" value={formatStatCurrency(stats.totalWonValue)} accent />
-        <StatWidget icon={BarChart3} label="Avg Loot Score" value={stats.avgScore} />
-        <StatWidget icon={TrendingUp} label="Avg Effort Score" value={stats.avgEffort} />
-        <StatWidget icon={Target} label="Success Rate" value={`${stats.successRate}%`} />
+      <div className="flex flex-wrap gap-2 text-sm">
+        <Link href="/ecc/briefing" className="text-primary hover:underline">Daily Briefing →</Link>
+        <span className="text-muted-foreground">·</span>
+        <Link href="/ecc/timeline" className="text-primary hover:underline">Timeline →</Link>
+        <span className="text-muted-foreground">·</span>
+        <Link href="/ecc/reports" className="text-primary hover:underline">Reports →</Link>
+        <span className="text-muted-foreground">·</span>
+        <Link href="/ecc/risks" className="text-primary hover:underline">Risk Center →</Link>
+        <span className="text-muted-foreground">·</span>
+        <Link href="/discover" className="text-primary hover:underline">Discover →</Link>
       </div>
 
-      <Suspense>
-        <SearchBar />
-      </Suspense>
-
-      <div className="flex items-center justify-between text-sm text-muted-foreground">
-        <span>
-          {search.total} opportunit{search.total === 1 ? "y" : "ies"}
-          {search.totalPages > 1 && ` · Page ${search.page} of ${search.totalPages}`}
-        </span>
-        <Link href="/pipeline" className="text-primary hover:underline">
-          Pipeline view →
-        </Link>
-      </div>
-
-      <OpportunityList items={search.items} />
+      <EccDashboard data={data} />
     </div>
   );
 }
