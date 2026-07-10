@@ -1049,6 +1049,7 @@ model Source {
   listings               Listing[]
   sourceSnapshots        SourceSnapshot[]
   radarWatchItems        RadarWatchItem[]
+  sourceConfidences      SourceConfidence[]
 }
 
 model Opportunity {
@@ -1122,6 +1123,14 @@ model Opportunity {
   opportunityDiffs       OpportunityDiff[]
   changeSnapshots        ChangeSnapshot[]
   radarWatchItems        RadarWatchItem[]
+  evidenceRecords        EvidenceRecord[]
+  verificationEvents     VerificationEvent[]
+  conflictRecords        ConflictRecord[]
+  freshnessSnapshots     FreshnessSnapshot[]
+  evidenceAttachments    EvidenceAttachment[]
+  verificationHistories  VerificationHistory[]
+  verificationFeedbacks  VerificationFeedback[]
+  opportunityVerification OpportunityVerification?
   estimatedTimeMinutes  Int                 @default(0)
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
@@ -3767,4 +3776,218 @@ model RadarSettings {
   emergencyOnly   Boolean        @default(false)
   customSchedule  String         @default("{}")
   updatedAt       DateTime       @updatedAt
+}
+
+// --- Verification & Evidence Engine ---
+
+enum VerificationBadgeStatus {
+  OFFICIAL_SOURCE_VERIFIED
+  MULTI_SOURCE_VERIFIED
+  COMMUNITY_VERIFIED
+  RECENTLY_VERIFIED
+  PARTIALLY_VERIFIED
+  VERIFICATION_PENDING
+  ARCHIVED_INFORMATION
+  UNABLE_TO_VERIFY
+}
+
+enum EvidenceClaimType {
+  CONFIRMED_FACT
+  USER_PROVIDED
+  THIRD_PARTY
+  AUTOMATED_OBSERVATION
+  ESTIMATED_VALUE
+  INFERRED_RELATIONSHIP
+  UNKNOWN
+}
+
+enum VerificationEventType {
+  OPPORTUNITY_CREATED
+  VERIFICATION_PERFORMED
+  SOURCE_UPDATED
+  CONFLICT_DETECTED
+  EVIDENCE_ADDED
+  EVIDENCE_REMOVED
+  CONFIDENCE_CHANGED
+  STATUS_CHANGED
+  FRESHNESS_UPDATED
+  USER_REPORT
+}
+
+enum EvidenceAttachmentType {
+  OFFICIAL_PDF
+  PROGRAM_GUIDELINES
+  APPLICATION_INSTRUCTIONS
+  SCREENSHOT
+  PUBLIC_ANNOUNCEMENT
+  PRESS_RELEASE
+  SUPPORTING_DOCUMENT
+  OTHER
+}
+
+enum VerificationFeedbackType {
+  BROKEN_LINK
+  OUTDATED_INFO
+  INCORRECT_SUMMARY
+  EXPIRED_OPPORTUNITY
+  NEW_OFFICIAL_INFO
+}
+
+enum VerificationFeedbackStatus {
+  PENDING
+  UNDER_REVIEW
+  ACCEPTED
+  REJECTED
+}
+
+model OpportunityVerification {
+  id                String                  @id @default(cuid())
+  opportunityId     String                  @unique
+  opportunity       Opportunity             @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  badgeStatus       VerificationBadgeStatus @default(VERIFICATION_PENDING)
+  confidenceScore   Int                     @default(0)
+  lastVerifiedAt    DateTime?
+  verificationMethod String                 @default("")
+  dataFreshness     String                  @default("unknown")
+  knownLimitations  String                  @default("")
+  verificationNotes String                  @default("")
+  healthScore       Int                     @default(0)
+  completenessScore Int                     @default(0)
+  freshnessScore    Int                     @default(0)
+  missingFields     String                  @default("[]")
+  openQuestions     String                  @default("[]")
+  updatedAt         DateTime                @updatedAt
+
+  @@index([badgeStatus])
+  @@index([confidenceScore])
+}
+
+model EvidenceRecord {
+  id              String            @id @default(cuid())
+  opportunityId   String
+  opportunity     Opportunity       @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  sourceId        String?
+  title           String
+  claimType       EvidenceClaimType @default(THIRD_PARTY)
+  field           String            @default("")
+  value           String            @default("")
+  sourceUrl       String?
+  sourceName      String            @default("")
+  isPrimary       Boolean           @default(false)
+  confidence      Int               @default(50)
+  capturedAt      DateTime          @default(now())
+  notes           String            @default("")
+
+  @@index([opportunityId, isPrimary])
+  @@index([claimType])
+}
+
+model VerificationEvent {
+  id            String                @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity           @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  eventType     VerificationEventType
+  title         String
+  description   String                @default("")
+  metadata      String                @default("{}")
+  previousValue String                @default("")
+  newValue      String                @default("")
+  createdAt     DateTime              @default(now())
+
+  @@index([opportunityId, createdAt])
+  @@index([eventType])
+}
+
+model SourceConfidence {
+  id                  String   @id @default(cuid())
+  sourceId            String
+  source              Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  overallScore        Int      @default(50)
+  officialStatus      Int      @default(0)
+  historicalReliability Int    @default(50)
+  updateFrequency     Int      @default(50)
+  completeness        Int      @default(50)
+  transparency        Int      @default(50)
+  brokenLinkRate      Int      @default(0)
+  explanation         String   @default("")
+  computedAt          DateTime @default(now())
+
+  @@index([sourceId, computedAt])
+}
+
+model ConflictRecord {
+  id            String      @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  field         String
+  label         String      @default("")
+  sourceAName   String      @default("")
+  sourceAValue  String      @default("")
+  sourceBName   String      @default("")
+  sourceBValue  String      @default("")
+  status        String      @default("CONFLICT_DETECTED")
+  recommendation String     @default("Verify before applying.")
+  isResolved    Boolean     @default(false)
+  detectedAt    DateTime    @default(now())
+
+  @@index([opportunityId, isResolved])
+}
+
+model FreshnessSnapshot {
+  id                   String      @id @default(cuid())
+  opportunityId        String
+  opportunity          Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  dateDiscovered       DateTime
+  lastReviewed         DateTime?
+  lastVerified         DateTime?
+  lastModified         DateTime?
+  expectedUpdateFreq   String      @default("unknown")
+  stalenessScore       Int         @default(0)
+  isStale              Boolean     @default(false)
+  capturedAt           DateTime    @default(now())
+
+  @@index([opportunityId, capturedAt])
+}
+
+model EvidenceAttachment {
+  id            String                 @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity            @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  title         String
+  attachmentType EvidenceAttachmentType @default(SUPPORTING_DOCUMENT)
+  filePath      String                 @default("")
+  sourceUrl     String?
+  sourceName    String                 @default("")
+  sourceDate    DateTime?
+  notes         String                 @default("")
+  createdAt     DateTime               @default(now())
+
+  @@index([opportunityId])
+}
+
+model VerificationHistory {
+  id            String                  @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity             @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  badgeStatus   VerificationBadgeStatus
+  confidenceScore Int                   @default(0)
+  changeReason  String                  @default("")
+  recordedAt    DateTime                @default(now())
+
+  @@index([opportunityId, recordedAt])
+}
+
+model VerificationFeedback {
+  id            String                   @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity              @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  feedbackType  VerificationFeedbackType
+  status        VerificationFeedbackStatus @default(PENDING)
+  description   String                   @default("")
+  submittedUrl  String?
+  createdAt     DateTime                 @default(now())
+  reviewedAt    DateTime?
+
+  @@index([opportunityId, status])
+  @@index([status])
 }

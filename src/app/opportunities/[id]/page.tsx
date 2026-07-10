@@ -5,6 +5,7 @@ import { getActiveProfile } from "@/lib/services/profile";
 import { getRelatedOpportunities, estimateTimeMinutes } from "@/lib/services/command-center";
 import { getOrRunAnalysis } from "@/lib/services/analyst";
 import { getExplanationForOpportunity, recordInteraction } from "@/lib/services/intelligence";
+import { getEvidencePanel } from "@/lib/services/vee";
 import { seedChecklistForOpportunity } from "@/lib/services/checklist";
 import { AnalystReport } from "@/components/analyst/analyst-report";
 import { IntelligenceExplanationCard } from "@/components/intelligence/explanation-card";
@@ -20,6 +21,7 @@ import { NotesPanel } from "@/components/command-center/notes-panel";
 import { ReminderPanel } from "@/components/command-center/reminder-panel";
 import { AttachmentsPanel } from "@/components/command-center/attachments-panel";
 import { OpportunityCard } from "@/components/opportunities/opportunity-card";
+import { EvidencePanel } from "@/components/vee/evidence-panel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,12 +47,13 @@ export default async function OpportunityDetailPage({
     if (refreshed) Object.assign(opportunity, refreshed);
   }
 
-  const [profileMatch, activeProfile, related, analysis, intelligence] = await Promise.all([
+  const [profileMatch, activeProfile, related, analysis, intelligence, evidencePanel] = await Promise.all([
     getOpportunityMatch(id),
     getActiveProfile(),
     getRelatedOpportunities(id, opportunity.category),
     getOrRunAnalysis(id),
     getExplanationForOpportunity(id),
+    getEvidencePanel(id),
   ]);
 
   await recordInteraction("OPENED", { opportunityId: id });
@@ -156,6 +159,7 @@ export default async function OpportunityDetailPage({
           </Card>
 
           <MissionChecklist opportunityId={id} items={opportunity.checklistItems} />
+          <EvidencePanel data={evidencePanel} opportunityId={id} />
           {intelligence && (
             <IntelligenceExplanationCard
               explanation={intelligence.explanation}

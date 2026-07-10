@@ -1153,3 +1153,29 @@ export async function updateRadarSettingsAction(updates: {
   revalidatePath("/radar/settings");
   return { success: true };
 }
+
+export async function reverifyOpportunityAction(opportunityId: string) {
+  const { verifyOpportunity } = await import("@/lib/services/vee");
+  await verifyOpportunity(opportunityId);
+  revalidatePath(`/opportunities/${opportunityId}`);
+  revalidatePath("/verification");
+  return { success: true };
+}
+
+export async function submitVerificationFeedbackAction(data: {
+  opportunityId: string;
+  feedbackType: string;
+  description?: string;
+  submittedUrl?: string;
+}) {
+  const { submitVerificationFeedback } = await import("@/lib/services/vee");
+  await submitVerificationFeedback({
+    opportunityId: data.opportunityId,
+    feedbackType: data.feedbackType as Parameters<typeof submitVerificationFeedback>[0]["feedbackType"],
+    description: data.description,
+    submittedUrl: data.submittedUrl,
+  });
+  revalidatePath(`/opportunities/${data.opportunityId}`);
+  revalidatePath("/verification/feedback");
+  return { success: true };
+}

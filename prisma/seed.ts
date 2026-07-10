@@ -12,6 +12,7 @@ import { seedOinData } from "@/lib/services/oin";
 import { seedEccData } from "@/lib/services/ecc";
 import { seedConnectorHub } from "@/lib/services/connectors";
 import { seedRadarData } from "@/lib/services/radar";
+import { seedVeeData } from "@/lib/services/vee";
 import type { OpportunityFormData } from "@/lib/validations";
 
 const sources = [
@@ -302,6 +303,7 @@ async function main() {
   await seedEccData();
   await seedConnectorHub();
   await seedRadarData();
+  await seedVeeData();
 }
 
 main()

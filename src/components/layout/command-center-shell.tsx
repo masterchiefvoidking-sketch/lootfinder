@@ -28,6 +28,7 @@ import {
   Network,
   Plug,
   Radar,
+  Shield,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -54,6 +55,7 @@ const sidebarLinks = [
   { href: "/automations", label: "Automations", icon: Bot },
   { href: "/reports", label: "Reports", icon: BarChart3 },
   { href: "/radar", label: "Radar", icon: Radar },
+  { href: "/verification", label: "Verification", icon: Shield },
   { href: "/integrations", label: "Integrations", icon: Plug },
   { href: "/sources", label: "Sources", icon: Database },
   { href: "/profile", label: "Settings", icon: Settings },
