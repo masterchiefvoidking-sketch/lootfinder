@@ -492,6 +492,101 @@ enum PickupShipping {
   UNKNOWN
 }
 
+enum ProjectType {
+  BUSINESS_STARTUP
+  BUSINESS_EXPANSION
+  EQUIPMENT_PURCHASE
+  VEHICLE_PURCHASE
+  FLEET_EXPANSION
+  HOME_RENOVATION
+  ENERGY_EFFICIENCY
+  SOLAR
+  HVAC
+  WINDOWS
+  ROOF
+  INSULATION
+  MANUFACTURING
+  TECHNOLOGY
+  AGRICULTURE
+  EDUCATION
+  HEALTHCARE
+  RESEARCH
+  COMMERCIAL_PROPERTY
+  RESIDENTIAL_PROPERTY
+  RENTAL_PROPERTY
+  CONSTRUCTION
+  WORKFORCE_TRAINING
+  CUSTOM
+}
+
+enum ProjectPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum FundingSourceType {
+  GRANT
+  LOW_INTEREST_LOAN
+  TAX_CREDIT
+  REBATE
+  MANUFACTURER_INCENTIVE
+  UTILITY_INCENTIVE
+  BUSINESS_PROGRAM
+  SCHOLARSHIP
+  FORGIVABLE_LOAN
+  CROWDFUNDING
+  OWNER_INVESTMENT
+  TRADITIONAL_FINANCING
+  SAVINGS
+  OTHER
+}
+
+enum FundingValueStatus {
+  CONFIRMED
+  ESTIMATED
+  USER_ENTERED
+}
+
+enum CompatibilityResult {
+  CAN_COMBINE
+  CANNOT_COMBINE
+  UNKNOWN
+  REQUIRES_VERIFICATION
+}
+
+enum ScenarioType {
+  NO_LOAN
+  GRANT_PLUS_LOAN
+  GRANT_PLUS_REBATE
+  CASH_PURCHASE
+  BUSINESS_FINANCING
+  HYBRID_FUNDING
+  CUSTOM
+}
+
+enum RoadmapStepStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  SKIPPED
+}
+
+enum ProjectDocumentType {
+  BUSINESS_REGISTRATION
+  TAX_DOCUMENTS
+  PROOF_OF_OWNERSHIP
+  QUOTES
+  INVOICES
+  PHOTOS
+  FINANCIAL_STATEMENTS
+  PROJECT_PLAN
+  PERMITS
+  INSURANCE
+  OTHER
+}
+
 enum ListingHistoryEventType {
   CREATED
   PRICE_CHANGED
@@ -708,6 +803,7 @@ model UserProfile {
   wishlists             Wishlist[]
   marketplacePurchases  Purchase[]
   listingAnalytics      ListingAnalytics[]
+  fundingProjects       Project[]
 }
 
 model Source {
@@ -823,6 +919,7 @@ model Opportunity {
   assetRecords           AssetRecord[]
   financialEvents        FinancialEvent[]
   evidence               Evidence[]
+  fundingSources         FundingSource[]
   estimatedTimeMinutes  Int                 @default(0)
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
@@ -1817,4 +1914,192 @@ model ListingAnalytics {
   createdAt            DateTime     @default(now())
 
   @@index([profileId, createdAt])
+}
+
+model Project {
+  id                    String          @id @default(cuid())
+  profileId             String?
+  profile               UserProfile?    @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  name                  String
+  projectType           ProjectType     @default(CUSTOM)
+  description           String          @default("")
+  estimatedBudget       Float           @default(0)
+  location              String          @default("")
+  isBusiness            Boolean         @default(false)
+  industry              String          @default("")
+  timeline              String          @default("")
+  currentFunding        Float           @default(0)
+  targetCompletionDate  DateTime?
+  priority              ProjectPriority @default(MEDIUM)
+  status                String          @default("planning")
+  confidenceScore       Float           @default(50)
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  budgets               ProjectBudget[]
+  fundingSources        FundingSource[]
+  stacks                FundingStack[]
+  compatibilityChecks   CompatibilityCheck[]
+  scenarios             FundingScenario[]
+  documents             ProjectDocument[]
+  roadmaps              FundingRoadmap[]
+  snapshots             BudgetSnapshot[]
+
+  @@index([profileId, status])
+  @@index([projectType])
+}
+
+model ProjectBudget {
+  id            String   @id @default(cuid())
+  projectId     String
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  totalBudget   Float    @default(0)
+  confirmedFunding Float @default(0)
+  potentialFunding Float @default(0)
+  remainingGap  Float    @default(0)
+  notes         String   @default("")
+  version       Int      @default(1)
+  createdAt     DateTime @default(now())
+
+  @@index([projectId, version])
+}
+
+model FundingSource {
+  id              String             @id @default(cuid())
+  projectId       String
+  project         Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  opportunityId   String?
+  opportunity     Opportunity?       @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  sourceType      FundingSourceType
+  name            String
+  amount          Float              @default(0)
+  valueStatus     FundingValueStatus @default(ESTIMATED)
+  applicationDeadline DateTime?
+  expectedPaymentDate DateTime?
+  reviewPeriodDays Int?
+  stackOrder      Int                @default(0)
+  cannotCombineWith String           @default("[]")
+  notes           String             @default("")
+  isActive        Boolean            @default(true)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  stackItems      FundingStackItem[]
+
+  @@index([projectId, sourceType])
+  @@index([opportunityId])
+}
+
+model FundingStack {
+  id              String   @id @default(cuid())
+  projectId       String
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name            String   @default("Default Stack")
+  equipmentCost   Float    @default(0)
+  estimatedOutOfPocket Float @default(0)
+  isRecommended   Boolean  @default(false)
+  confidenceScore Float    @default(0)
+  notes           String   @default("")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  items           FundingStackItem[]
+
+  @@index([projectId])
+}
+
+model FundingStackItem {
+  id              String        @id @default(cuid())
+  stackId         String
+  stack           FundingStack  @relation(fields: [stackId], references: [id], onDelete: Cascade)
+  fundingSourceId String
+  fundingSource   FundingSource @relation(fields: [fundingSourceId], references: [id], onDelete: Cascade)
+  sortOrder       Int           @default(0)
+  amount          Float         @default(0)
+  compatibility   CompatibilityResult @default(REQUIRES_VERIFICATION)
+  compatibilityNote String      @default("")
+
+  @@unique([stackId, fundingSourceId])
+  @@index([stackId, sortOrder])
+}
+
+model CompatibilityCheck {
+  id              String              @id @default(cuid())
+  projectId       String
+  project         Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sourceAId       String
+  sourceBId       String
+  result          CompatibilityResult
+  reason          String              @default("")
+  evidence        String              @default("")
+  createdAt       DateTime            @default(now())
+
+  @@unique([projectId, sourceAId, sourceBId])
+  @@index([projectId])
+}
+
+model FundingScenario {
+  id                    String       @id @default(cuid())
+  projectId             String
+  project               Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  scenarioType          ScenarioType @default(CUSTOM)
+  name                  String
+  estimatedMonthlyCost  Float        @default(0)
+  estimatedCashRequired Float        @default(0)
+  estimatedIncentives   Float        @default(0)
+  estimatedProjectCost  Float        @default(0)
+  estimatedTimelineDays Int?
+  sourceIds             String       @default("[]")
+  notes                 String       @default("")
+  isActive              Boolean      @default(true)
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  @@index([projectId, isActive])
+}
+
+model ProjectDocument {
+  id          String              @id @default(cuid())
+  projectId   String
+  project     Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  docType     ProjectDocumentType @default(OTHER)
+  title       String
+  description String              @default("")
+  isRequired  Boolean             @default(true)
+  isCompleted Boolean             @default(false)
+  fundingSourceId String?
+  dueDate     DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([projectId, isCompleted])
+}
+
+model FundingRoadmap {
+  id          String            @id @default(cuid())
+  projectId   String
+  project     Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  stepOrder   Int               @default(0)
+  title       String
+  description String            @default("")
+  status      RoadmapStepStatus @default(PENDING)
+  dueDate     DateTime?
+  isEditable  Boolean           @default(true)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([projectId, stepOrder])
+}
+
+model BudgetSnapshot {
+  id                String   @id @default(cuid())
+  projectId         String
+  project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  totalBudget       Float    @default(0)
+  confirmedFunding  Float    @default(0)
+  potentialFunding  Float    @default(0)
+  remainingGap      Float    @default(0)
+  estimatedOutOfPocket Float @default(0)
+  snapshotData      String   @default("{}")
+  version           Int      @default(1)
+  createdAt         DateTime @default(now())
+
+  @@index([projectId, version])
 }

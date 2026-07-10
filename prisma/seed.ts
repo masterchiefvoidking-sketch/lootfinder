@@ -4,6 +4,7 @@ import { seedDefaultProfilesIfEmpty } from "@/lib/services/profile";
 import { seedSourceIntelligenceForExisting, refreshAllSourceMetrics } from "@/lib/services/source-intelligence";
 import { seedWealthFromExistingData } from "@/lib/services/wealth";
 import { seedMarketplaceListings } from "@/lib/services/marketplace";
+import { seedFundingProjects } from "@/lib/services/funding";
 import type { OpportunityFormData } from "@/lib/validations";
 
 const sources = [
@@ -286,6 +287,7 @@ async function main() {
   await refreshAllSourceMetrics();
   await seedWealthFromExistingData();
   await seedMarketplaceListings();
+  await seedFundingProjects();
 }
 
 main()

@@ -84,6 +84,11 @@ import {
   markAlertRead as markPriceAlertRead,
   addListingNote,
 } from "@/lib/services/marketplace";
+import {
+  createProject,
+  toggleDocumentComplete,
+  generateFundingExport,
+} from "@/lib/services/funding";
 import type { DiscoveryMethod, SourceIntelligenceCategory } from "@/generated/prisma/client";
 import {
   toggleChecklistItem,
@@ -841,4 +846,47 @@ export async function addListingNoteAction(listingId: string, content: string, n
   await addListingNote(listingId, content, noteType);
   revalidatePath(`/marketplace/${listingId}`);
   return { success: true };
+}
+
+function revalidateFunding() {
+  revalidatePath("/funding");
+}
+
+export async function createProjectAction(data: {
+  name: string;
+  projectType: string;
+  estimatedBudget: number;
+  location?: string;
+  isBusiness?: boolean;
+  description?: string;
+}) {
+  const validTypes = [
+    "BUSINESS_STARTUP", "BUSINESS_EXPANSION", "EQUIPMENT_PURCHASE", "VEHICLE_PURCHASE",
+    "FLEET_EXPANSION", "HOME_RENOVATION", "ENERGY_EFFICIENCY", "SOLAR", "HVAC",
+    "WINDOWS", "ROOF", "INSULATION", "MANUFACTURING", "TECHNOLOGY", "AGRICULTURE",
+    "EDUCATION", "HEALTHCARE", "RESEARCH", "COMMERCIAL_PROPERTY", "RESIDENTIAL_PROPERTY",
+    "RENTAL_PROPERTY", "CONSTRUCTION", "WORKFORCE_TRAINING", "CUSTOM",
+  ];
+  if (!validTypes.includes(data.projectType)) return { error: "Invalid project type" };
+
+  const project = await createProject({
+    name: data.name,
+    projectType: data.projectType as Parameters<typeof createProject>[0]["projectType"],
+    estimatedBudget: data.estimatedBudget,
+    location: data.location,
+    isBusiness: data.isBusiness,
+    description: data.description,
+  });
+  revalidateFunding();
+  return { success: true, projectId: project.id };
+}
+
+export async function toggleDocumentAction(docId: string, isCompleted: boolean) {
+  await toggleDocumentComplete(docId, isCompleted);
+  revalidateFunding();
+  return { success: true };
+}
+
+export async function exportFundingAction(projectId: string, format: "csv" | "summary" = "csv") {
+  return generateFundingExport(projectId, format);
 }
