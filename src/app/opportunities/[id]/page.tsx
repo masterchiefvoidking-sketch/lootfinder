@@ -18,6 +18,7 @@ import { RiskFlags } from "@/components/opportunities/risk-flags";
 import { StatusSelect } from "@/components/saved-loot/status-select";
 import { MissionChecklist } from "@/components/command-center/mission-checklist";
 import { TimelineView } from "@/components/command-center/timeline-view";
+import { getOpportunityTimeline } from "@/lib/services/timeline";
 import { NotesPanel } from "@/components/command-center/notes-panel";
 import { ReminderPanel } from "@/components/command-center/reminder-panel";
 import { AttachmentsPanel } from "@/components/command-center/attachments-panel";
@@ -49,14 +50,26 @@ export default async function OpportunityDetailPage({
     if (refreshed) Object.assign(opportunity, refreshed);
   }
 
-  const [profileMatch, activeProfile, related, analysis, intelligence, evidencePanel] = await Promise.all([
+  const [profileMatch, activeProfile, related, analysis, intelligence, evidencePanel, activityTimeline] =
+    await Promise.all([
     getOpportunityMatch(id, userId),
     getActiveProfile(userId),
     getRelatedOpportunities(id, opportunity.category, userId),
     getOrRunAnalysis(id),
     getExplanationForOpportunity(id),
     getEvidencePanel(id),
+    getOpportunityTimeline(userId, id),
   ]);
+
+  const timelineEvents =
+    activityTimeline.length > 0
+      ? activityTimeline.map((e) => ({
+          id: e.id,
+          type: e.eventType,
+          description: e.summary || e.title,
+          createdAt: e.createdAt,
+        }))
+      : opportunity.timelineEvents;
 
   await recordInteraction("OPENED", { opportunityId: id });
 
@@ -174,7 +187,7 @@ export default async function OpportunityDetailPage({
           <AnalystReport opportunityId={id} analysis={analysis} />
           <NotesPanel opportunityId={id} notes={opportunity.notes} />
           <AttachmentsPanel opportunityId={id} attachments={opportunity.attachments} />
-          <TimelineView events={opportunity.timelineEvents} />
+          <TimelineView events={timelineEvents} />
           <RiskFlags flags={opportunity.riskFlags} />
 
           {related.length > 0 && (

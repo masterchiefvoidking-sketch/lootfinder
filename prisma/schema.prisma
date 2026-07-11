@@ -37,6 +37,7 @@ model User {
   canonicalSavedSearches CanonicalSavedSearch[]
   searchExecutions SearchExecution[]
   connectorExecutions ConnectorExecution[]
+  activityEvents ActivityEvent[]
   intelligenceSettings IntelligenceSettings?
   learnedPreferences   LearnedPreferences?
   automationSettings   AutomationSettings?
@@ -184,6 +185,55 @@ enum TimelineEventType {
   TAG_ADDED
   CHECKLIST_UPDATED
   BATCH_ACTION
+}
+
+enum ActivityEventCategory {
+  DISCOVERY
+  SEARCH
+  FUNDING
+  PROJECTS
+  DOCUMENTS
+  MARKETPLACE
+  AUTOMATION
+  VERIFICATION
+  SECURITY
+  CONNECTOR
+  FINANCIAL
+  USER
+  PROFILE
+  SYSTEM
+  AI
+  RADAR
+  NOTIFICATION
+}
+
+enum ActivityEventSeverity {
+  DEBUG
+  INFO
+  NOTICE
+  WARNING
+  CRITICAL
+}
+
+enum ActivityEventPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum ActivityEventVisibility {
+  USER
+  PROFILE
+  HIDDEN
+  INTERNAL
+  SYSTEM
+}
+
+enum ActivityEventStatus {
+  ACTIVE
+  ARCHIVED
+  PINNED
 }
 
 enum ReminderRecurrence {
@@ -1133,6 +1183,7 @@ model UserProfile {
   searchQueries         SearchQuery[]
   opportunitySavedSearches OpportunitySavedSearch[]
   canonicalSavedSearches CanonicalSavedSearch[]
+  activityEvents        ActivityEvent[]
   searchHistory         SearchHistory[]
   discoveryFeeds        DiscoveryFeed[]
   searchRecommendations SearchRecommendation[]
@@ -1458,8 +1509,56 @@ model TimelineEvent {
   description   String
   metadata      String            @default("{}")
   createdAt     DateTime          @default(now())
+  activityEvent ActivityEvent?
 
   @@index([opportunityId, createdAt])
+}
+
+model ActivityEvent {
+  id                String                @id @default(cuid())
+  userId            String
+  user              User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profileId         String?
+  profile           UserProfile?          @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  category          ActivityEventCategory
+  eventType         String
+  severity          ActivityEventSeverity @default(INFO)
+  priority          ActivityEventPriority @default(NORMAL)
+  visibility        ActivityEventVisibility @default(USER)
+  status            ActivityEventStatus   @default(ACTIVE)
+  title             String
+  subtitle          String                @default("")
+  summary           String                @default("")
+  descriptionMd     String                @default("")
+  tagsJson          String                @default("[]")
+  sourceType        String                @default("")
+  sourceId          String                @default("")
+  relatedObjectsJson String               @default("[]")
+  threadId          String?
+  correlationId     String?
+  requestId         String?
+  sessionId         String?
+  deepLink          String?
+  undoToken         String?
+  aiContextJson     String                @default("{}")
+  attachmentsJson   String                @default("[]")
+  metadataJson      String                @default("{}")
+  publisher         String                @default("")
+  schemaVersion     String                @default("activity-event-v1")
+  isFavorite        Boolean               @default(false)
+  legacyTimelineId  String?               @unique
+  legacyTimeline    TimelineEvent?        @relation(fields: [legacyTimelineId], references: [id], onDelete: SetNull)
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([userId, category, createdAt])
+  @@index([userId, status, createdAt])
+  @@index([profileId, createdAt])
+  @@index([correlationId, createdAt])
+  @@index([threadId, createdAt])
+  @@index([eventType, createdAt])
+  @@index([sourceType, sourceId])
 }
 
 model Reminder {
