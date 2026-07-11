@@ -3,6 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { assertProfileOwned } from "@/lib/auth/ownership";
 import { getActiveProfileForMatching } from "@/lib/services/profile";
 import { calculateProfileMatch, opportunityToMatchingInput } from "@/lib/matching";
+import { computeBusinessWealthSignals } from "@/lib/business/scoring";
 import { calculateAdaptiveBoost } from "@/lib/intelligence/ranking";
 import { getIntelligenceContext } from "@/lib/services/intelligence";
 import { getVerificationTrustBatch } from "@/lib/verification/query";
@@ -159,6 +160,18 @@ export async function toRankableInputs(
         : false;
     }
 
+    const business = computeBusinessWealthSignals({
+      title: opp.title,
+      summary: opp.summary,
+      category: opp.category,
+      estimatedValue: opp.estimatedValue,
+      effortLevel: opp.effortLevel,
+      deadline: opp.deadline,
+      upfrontCost: opp.upfrontCost,
+      repeatability: opp.repeatability,
+      profile,
+    });
+
     return {
       id: opp.id,
       title: opp.title,
@@ -181,13 +194,15 @@ export async function toRankableInputs(
         : null,
       projectRelevance: linkedSet.has(opp.id) ? 85 : 20,
       userPreferenceScore,
+      businessWealthScore: business.score,
+      businessWealthExplanation: business.explanations.join("; ") || `Business wealth score ${business.score}`,
       pipelineStatus: opp.savedLoot?.status ?? null,
       scamRisk: opp.scamRisk,
       riskLevel: opp.riskLevel,
       isArchived: opp.savedLoot?.status === "ARCHIVED",
       isExcludedCategory,
       isExcludedSource,
-      queryRelevance: query ? undefined : null,
+      queryRelevance: query ? undefined : undefined,
     };
   });
 }

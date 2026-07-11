@@ -41,6 +41,17 @@ function profileToFormInitial(profile: NonNullable<Awaited<ReturnType<typeof get
     localRadiusMiles: profile.localRadiusMiles,
     businessStage: profile.businessStage,
     maxEffortLevel: profile.maxEffortLevel,
+    trades: parseJsonArray(profile.trades).join(", "),
+    licenses: parseJsonArray(profile.licenses).join(", "),
+    statesServed: parseJsonArray(profile.statesServed).join(", "),
+    naicsCodes: parseJsonArray(profile.naicsCodes).join(", "),
+    certifications: parseJsonArray(profile.certifications).join(", "),
+    employeeCount: profile.employeeCount,
+    fleetSize: profile.fleetSize,
+    preferredManufacturers: parseJsonArray(profile.preferredManufacturers).join(", "),
+    preferredSuppliers: parseJsonArray(profile.preferredSuppliers).join(", "),
+    targetProjectSizeMin: profile.targetProjectSizeMin,
+    targetProjectSizeMax: profile.targetProjectSizeMax,
   };
 }
 

@@ -38,6 +38,17 @@ export interface ProfileFormInitial {
   localRadiusMiles: number;
   businessStage: string;
   maxEffortLevel: string;
+  trades?: string;
+  licenses?: string;
+  statesServed?: string;
+  naicsCodes?: string;
+  certifications?: string;
+  employeeCount?: number | null;
+  fleetSize?: number;
+  preferredManufacturers?: string;
+  preferredSuppliers?: string;
+  targetProjectSizeMin?: number | null;
+  targetProjectSizeMax?: number | null;
 }
 
 interface ProfileFormProps {
@@ -155,6 +166,67 @@ export function ProfileForm({ initial }: ProfileFormProps) {
           <div className="space-y-2">
             <Label htmlFor="businessInterests">Business Interests (comma-separated)</Label>
             <Input id="businessInterests" name="businessInterests" defaultValue={initial?.businessInterests} placeholder="commercial construction, government contracts" />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Contractor Profile</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-xs text-muted-foreground">
+            Used for business wealth matching — trades, licenses, and service area feed opportunity scoring only.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="trades">Trades (comma-separated)</Label>
+              <Input id="trades" name="trades" defaultValue={initial?.trades} placeholder="roofing, siding, hvac" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="licenses">Licenses (comma-separated)</Label>
+              <Input id="licenses" name="licenses" defaultValue={initial?.licenses} placeholder="GC-12345, HVAC certified" />
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="statesServed">States Served (comma-separated)</Label>
+              <Input id="statesServed" name="statesServed" defaultValue={initial?.statesServed} placeholder="TX, OK, LA" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="naicsCodes">NAICS Codes (comma-separated)</Label>
+              <Input id="naicsCodes" name="naicsCodes" defaultValue={initial?.naicsCodes} placeholder="236220, 238160" />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="certifications">Business Certifications (comma-separated)</Label>
+            <Input id="certifications" name="certifications" defaultValue={initial?.certifications} placeholder="MBE, WBE, OSHA 30" />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="space-y-2">
+              <Label htmlFor="employeeCount">Employee Count</Label>
+              <Input id="employeeCount" name="employeeCount" type="number" min={0} defaultValue={initial?.employeeCount ?? ""} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="fleetSize">Fleet Size</Label>
+              <Input id="fleetSize" name="fleetSize" type="number" min={0} defaultValue={initial?.fleetSize ?? 0} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="targetProjectSizeMin">Min Project Size ($)</Label>
+              <Input id="targetProjectSizeMin" name="targetProjectSizeMin" type="number" min={0} defaultValue={initial?.targetProjectSizeMin ?? ""} />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="targetProjectSizeMax">Max Project Size ($)</Label>
+            <Input id="targetProjectSizeMax" name="targetProjectSizeMax" type="number" min={0} defaultValue={initial?.targetProjectSizeMax ?? ""} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="preferredManufacturers">Preferred Manufacturers (comma-separated)</Label>
+            <Input id="preferredManufacturers" name="preferredManufacturers" defaultValue={initial?.preferredManufacturers} placeholder="GAF, Owens Corning" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="preferredSuppliers">Preferred Suppliers (comma-separated)</Label>
+            <Input id="preferredSuppliers" name="preferredSuppliers" defaultValue={initial?.preferredSuppliers} placeholder="Home Depot Pro, ABC Supply" />
           </div>
         </CardContent>
       </Card>

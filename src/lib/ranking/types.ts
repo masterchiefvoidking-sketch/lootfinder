@@ -7,7 +7,8 @@ export type RankingContext =
   | "COMMAND_CENTER"
   | "EXECUTIVE"
   | "RADAR"
-  | "PROJECT";
+  | "PROJECT"
+  | "BUSINESS_WEALTH";
 
 export type RankingBand =
   | "CRITICAL"
@@ -50,6 +51,7 @@ export interface UserRankingResult {
     sourceTrust: RankingFactorResult;
     userPreference: RankingFactorResult;
     freshness: RankingFactorResult;
+    businessWealth?: RankingFactorResult;
     queryRelevance?: RankingFactorResult;
   };
 
@@ -86,7 +88,10 @@ export interface RankableOpportunityInput {
 
   projectRelevance?: number;
   userPreferenceScore?: number;
-  queryRelevance?: number | null;
+  queryRelevance?: number;
+
+  businessWealthScore?: number;
+  businessWealthExplanation?: string;
 
   pipelineStatus?: string | null;
   scamRisk?: number;

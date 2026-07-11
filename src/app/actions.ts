@@ -191,6 +191,13 @@ export async function saveProfileAction(formData: FormData) {
     "homeImprovementNeeds",
     "preferredCategories",
     "excludedCategories",
+    "trades",
+    "licenses",
+    "statesServed",
+    "naicsCodes",
+    "certifications",
+    "preferredManufacturers",
+    "preferredSuppliers",
   ] as const;
 
   const data: Record<string, unknown> = { ...raw };

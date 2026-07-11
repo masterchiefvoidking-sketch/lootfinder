@@ -12,6 +12,7 @@ import { getIntegrationHubDashboard } from "@/lib/services/connectors";
 import { getVaultDashboard } from "@/lib/services/vault";
 import { discoverySearch } from "@/lib/services/discovery";
 import type { DiscoverySearchFilters } from "@/lib/discovery/types";
+import { getBusinessWealthDashboard } from "@/lib/business";
 import { assertOpportunityOwned } from "@/lib/auth/ownership";
 import { searchTimelineEvents } from "@/lib/timeline/service";
 import { prisma } from "@/lib/prisma";
@@ -491,6 +492,8 @@ export function buildHelpResponse(): CopilotResponse {
         body: "Natural language commands grounded in your repository:",
         bullets: [
           "What should I work on today?",
+          "What should my construction company apply for this month?",
+          "Which rebates apply to this project?",
           "Find grants over $50,000",
           "Show expiring rebates",
           "Explain this opportunity",
@@ -503,5 +506,73 @@ export function buildHelpResponse(): CopilotResponse {
     grounding: createGrounding([evidence("copilot", "copilot", "Help", "lootlord-v1")], ["copilot"]),
     disclaimers: standardDisclaimers(),
     suggestedFollowUps: ["What should I work on today?"],
+  };
+}
+
+export async function adviseBusinessWealth(ctx: AuthContext): Promise<CopilotResponse> {
+  const dash = await getBusinessWealthDashboard(ctx.userId, ctx.profileId);
+
+  const ev: CopilotEvidence[] = [
+    evidence("business", "business_wealth", "Estimated potential", dash.moneyAvailable.estimatedPotential),
+    evidence("business", "business_wealth", "Top opportunities", dash.topOpportunities.length),
+    evidence("business", "vendors", "Preferred vendors", dash.vendors.preferredCount),
+  ];
+
+  const rebateCandidates = dash.rebatesAndIncentives.slice(0, 5);
+
+  return {
+    intent: "business_wealth_advisor",
+    summary: dash.topOpportunities[0]
+      ? `Top business action: review "${dash.topOpportunities[0].title}" (rank ${dash.topOpportunities[0].rankScore}). Recommendations come from canonical business wealth data only.`
+      : missingDataMessage("business wealth opportunities — add grants, rebates, or bids to your pipeline"),
+    sections: [
+      {
+        heading: "What to Apply For",
+        body: "Ranked with BUSINESS_WEALTH context and explainable business signals.",
+        bullets: dash.topOpportunities.slice(0, 5).map(
+          (o) => `${o.title} — $${o.estimatedValue.toLocaleString()} (rank ${o.rankScore})`,
+        ),
+      },
+      {
+        heading: "Rebates & Incentives",
+        body: rebateCandidates.length ? "Construction and supplier incentives from your pipeline." : missingDataMessage("rebates"),
+        bullets: rebateCandidates.map((o) => `${o.title} — ${o.reason}`),
+      },
+      {
+        heading: "Supplier Promotions",
+        body: dash.supplierPromotions.length ? `${dash.supplierPromotions.length} active promotions tracked.` : "No supplier promotions recorded.",
+        bullets: dash.supplierPromotions.slice(0, 5).map((p) => `${p.title}${p.expiresAt ? ` — expires ${p.expiresAt.toLocaleDateString()}` : ""}`),
+      },
+      {
+        heading: "Equipment & Fleet",
+        body: "Deals from your opportunity repository.",
+        bullets: [
+          ...dash.equipmentDeals.slice(0, 3).map((o) => `Equipment: ${o.title}`),
+          ...dash.fleetSavings.slice(0, 2).map((o) => `Fleet: ${o.title}`),
+        ],
+      },
+      {
+        heading: "Opportunity Bundles",
+        body: dash.bundles.length ? "Stacked funding and rebate combinations." : "Create bundles to see combined ROI.",
+        bullets: dash.bundles.map((b) => `${b.name} — ${b.items.length} items, $${b.totalSavingsEstimate.toLocaleString()} est.`),
+      },
+    ],
+    recommendations: dash.topOpportunities.slice(0, 3).map((o) => ({
+      title: o.title,
+      reason: o.reason,
+      evidence: [`business-wealth rank ${o.rankScore}`, `category ${o.category}`],
+      confidence: o.rankScore >= 70 ? "high" as const : o.rankScore >= 45 ? "medium" as const : "low" as const,
+      expectedBenefit: `$${o.estimatedValue.toLocaleString()} estimated value`,
+    })),
+    grounding: createGrounding(ev, ["business_wealth", "ranking", "vendors"]),
+    disclaimers: [
+      ...standardDisclaimers(),
+      "LootFinder does not auto-submit bids or applications. Verify eligibility with primary sources.",
+    ],
+    suggestedFollowUps: [
+      "Which rebates apply to this project?",
+      "What funding am I missing?",
+      "Show expiring rebates",
+    ],
   };
 }

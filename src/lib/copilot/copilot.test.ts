@@ -24,6 +24,11 @@ describe("LootLord command parser", () => {
     expect(cmd.intent).toBe("connector_advisor");
   });
 
+  it("detects business wealth advisor", () => {
+    const cmd = parseCommand("What should my construction company apply for this month?");
+    expect(cmd.intent).toBe("business_wealth_advisor");
+  });
+
   it("uses session opportunity id", () => {
     const cmd = parseCommand("Explain this opportunity", { currentOpportunityId: "opp-123" });
     expect(cmd.intent).toBe("explain_opportunity");
