@@ -1,7 +1,7 @@
 # Baseline Snapshot — Campaign 7 Start
 
 **Captured:** 2026-07-11  
-**Commit:** `3740873`  
+**Commit:** `3ff647b`  
 **Purpose:** Technical baseline before 30–90 day operational pilot. **Not** operational success metrics.
 
 ---
@@ -10,8 +10,8 @@
 
 | Check | Baseline |
 |-------|----------|
-| Unit tests | 621 passed |
-| Integration tests | 66 passed |
+| Unit tests | 626 passed |
+| Integration tests | 69 passed |
 | verify:all | PASS |
 
 Re-capture after any bug fix during pilot.

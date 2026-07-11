@@ -2,6 +2,7 @@
 
 **Audit date:** July 11, 2026  
 **Branch:** `cursor/campaign-7-operations-2f90`  
+**Commit:** `3ff647b`  
 **Status:** **CONDITIONAL NO-GO** — technical gates pass; operational pilot not yet complete
 
 ---
@@ -139,7 +140,7 @@ See `RELEASE_READINESS_CHECKLIST.md`.
 |----------|-----------|-------------|
 | Security | ✓ | Monitor during pilot |
 | Data integrity | ✓ | Validate with real outcomes |
-| Test suite | ✓ | Re-run on each fix |
+| Test suite | ✓ (626 unit, 69 integration, 44 e2e) | Re-run on each fix |
 | Mobile workflows | ✓ | Daily field use required |
 | AI grounded | ✓ | Journal quality weekly |
 | Financial evidence | — | **Required before GO** |

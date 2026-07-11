@@ -1,6 +1,7 @@
 # Campaign 7 Report — Operational Validation & Production Readiness
 
 **Branch:** `cursor/campaign-7-operations-2f90`  
+**HEAD:** `3ff647b`  
 **Version:** `operations-v1`  
 **Date:** July 11, 2026
 
@@ -55,7 +56,19 @@ Prove LootFinder in real-world use. No feature additions — only evidence-backe
 npm run validate:campaign-7
 ```
 
-Includes: typecheck, lint, test, test:integration, test:e2e, build, verify:all
+Includes: typecheck, lint, test (626), test:integration (69), test:e2e (44), build, verify:all (21 scripts)
+
+| Check | Result |
+|-------|--------|
+| typecheck | ✓ |
+| lint | ✓ (0 errors) |
+| unit tests | ✓ 626 |
+| integration | ✓ 69 |
+| e2e | ✓ 44 |
+| build | ✓ |
+| verify:all | ✓ |
+| verify:operations | ✓ |
+| verify:release-readiness | ✓ |
 
 ## V1 Release Status
 
