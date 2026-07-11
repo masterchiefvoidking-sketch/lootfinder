@@ -42,6 +42,7 @@ model User {
   learnedPreferences   LearnedPreferences?
   automationSettings   AutomationSettings?
   securityAuditEvents  SecurityAuditEvent[]
+  intelligenceGoals    IntelligenceGoal[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -1744,6 +1745,8 @@ model RecommendationFeedback {
 
 model IntelligenceGoal {
   id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   goalType     GoalType
   title        String
   description  String   @default("")
@@ -1753,6 +1756,9 @@ model IntelligenceGoal {
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  @@index([userId])
+  @@index([userId, isActive])
 }
 
 model AutomationSettings {

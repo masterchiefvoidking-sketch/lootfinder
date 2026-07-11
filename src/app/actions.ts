@@ -1,6 +1,6 @@
 "use server";
 
-import { requireAuthContext, auditMutation } from "@/lib/auth";
+import { requireAuthContext, auditMutation, requireRole } from "@/lib/auth";
 import {
   assertOpportunityOwned,
   assertProfileOwned,
@@ -10,7 +10,10 @@ import {
   assertNotificationOwned,
   assertAutomationRuleOwned,
   assertVaultApplicationOwned,
+  assertGoalOwned,
 } from "@/lib/auth/ownership";
+import { assertSafeHttpUrl } from "@/lib/security/safe-url";
+import { SECURITY_LIMITS } from "@/lib/security/constants";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
@@ -545,7 +548,8 @@ export async function addLinkAttachmentAction(opportunityId: string, linkUrl: st
   const ctx = await requireAuthContext();
   await assertOpportunityOwned(ctx.userId, opportunityId);
 
-  await addLinkAttachment(opportunityId, linkUrl, filename);
+  const safeUrl = assertSafeHttpUrl(linkUrl);
+  await addLinkAttachment(opportunityId, safeUrl, filename);
   revalidatePath(`/opportunities/${opportunityId}`);
   return { success: true };
 }
@@ -677,7 +681,7 @@ export async function toggleLearningAction(enabled: boolean) {
 export async function resetLearningAction() {
   const ctx = await requireAuthContext();
 
-  await resetLearning();
+  await resetLearning(ctx.userId);
   revalidatePath("/intelligence");
   return { success: true };
 }
@@ -712,7 +716,7 @@ export async function createGoalAction(goalType: string, title: string) {
     "MIN_VALUE_THRESHOLD", "LIMIT_APPLICATIONS_WEEKLY", "INCREASE_SAVINGS", "CUSTOM",
   ];
   if (!valid.includes(goalType)) return { error: "Invalid goal type" };
-  await createGoal(goalType as GoalType, title);
+  await createGoal(ctx.userId, goalType as GoalType, title);
   revalidatePath("/intelligence");
   return { success: true };
 }
@@ -720,7 +724,8 @@ export async function createGoalAction(goalType: string, title: string) {
 export async function deleteGoalAction(id: string) {
   const ctx = await requireAuthContext();
 
-  await deleteGoal(id);
+  await assertGoalOwned(ctx.userId, id);
+  await deleteGoal(ctx.userId, id);
   revalidatePath("/intelligence");
   return { success: true };
 }
@@ -936,17 +941,17 @@ export async function submitSourceDiscoveryAction(data: {
 }
 
 export async function approveSourceReviewAction(reviewId: string) {
-  const ctx = await requireAuthContext();
+  const admin = await requireRole("ADMIN");
 
-  await approveSourceReview(reviewId);
+  await approveSourceReview(reviewId, admin.userId);
   revalidateSourceIntelligence();
   return { success: true };
 }
 
 export async function rejectSourceReviewAction(reviewId: string, notes?: string) {
-  const ctx = await requireAuthContext();
+  const admin = await requireRole("ADMIN");
 
-  await rejectSourceReview(reviewId, notes);
+  await rejectSourceReview(reviewId, notes, admin.userId);
   revalidateSourceIntelligence();
   return { success: true };
 }
@@ -1391,6 +1396,13 @@ export async function runConnectorSyncAction(connectorId: string) {
 
 export async function processFileImportAction(fileName: string, content: string) {
   const ctx = await requireAuthContext();
+
+  if (fileName.length > SECURITY_LIMITS.maxImportFileNameLength) {
+    return { error: "File name too long" };
+  }
+  if (content.length > SECURITY_LIMITS.maxImportContentChars) {
+    return { error: "Import content exceeds size limit" };
+  }
 
   const { processFileImportJob } = await import("@/lib/services/connectors");
   try {

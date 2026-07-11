@@ -5,6 +5,7 @@ import {
   getIntelligenceSettings,
   seedDefaultGoalsIfEmpty,
 } from "@/lib/services/intelligence";
+import { requireAuthContext } from "@/lib/auth";
 import { IntelligenceControls } from "@/components/intelligence/intelligence-controls";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency } from "@/lib/utils";
@@ -14,7 +15,8 @@ import { Brain, TrendingUp, Target, Clock, DollarSign } from "lucide-react";
 export const dynamic = "force-dynamic";
 
 export default async function IntelligencePage() {
-  await seedDefaultGoalsIfEmpty();
+  const ctx = await requireAuthContext();
+  await seedDefaultGoalsIfEmpty(ctx.userId);
   const [dashboard, goals, settings] = await Promise.all([
     getIntelligenceDashboard(),
     getGoals(),
