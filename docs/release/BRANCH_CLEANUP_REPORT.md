@@ -41,4 +41,4 @@ All `cursor/*` branches superseded by `main` after RC1 tag, **only if**:
 |-------|-----|
 | RC0 certified | `2841d4281c50186604615439ae58307d5a8562ff` |
 | Main pre-integration | `6f520ec8ac6e7d1b7fc6cba2d44844732528767c` |
-| Main post-integration | *(recorded in POST_MERGE_VALIDATION.md)* |
+| Main post-integration | `e5f063065db092b7e29de7f67a6a6126425c83b4` |

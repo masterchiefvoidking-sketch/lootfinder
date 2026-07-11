@@ -5,9 +5,10 @@
 | Field | Value |
 |-------|-------|
 | **Version** | 1.0.0-rc1 (main integration) |
-| **Commit** | `2841d4281c50186604615439ae58307d5a8562ff` (RC0 certified; squash merge produces new SHA) |
-| **Branch** | `release/lootfinder-v1-rc1` → `main` |
+| **Commit** | `e5f063065db092b7e29de7f67a6a6126425c83b4` (main merge) |
+| **Branch** | `main` |
 | **Integration PR** | #38 |
+| **RC0 source** | `2841d4281c50186604615439ae58307d5a8562ff` |
 | **Schema** | Prisma 7.8.0 |
 | **Migrations** | 26 |
 | **Features** | 29 major (see `V1_FEATURE_MANIFEST.md`) |
