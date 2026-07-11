@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { authConfig } from "@/auth.config";
 import { recordSecurityAuditEvent } from "@/lib/auth/audit";
+import { checkRateLimit } from "@/lib/security/rate-limit";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
@@ -18,6 +19,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const email = credentials?.email?.toString().trim().toLowerCase();
         const password = credentials?.password?.toString();
         if (!email || !password) return null;
+
+        const limit = checkRateLimit(`sign-in:${email}`);
+        if (!limit.allowed) {
+          await recordSecurityAuditEvent({
+            action: "auth.sign_in_rate_limited",
+            targetType: "User",
+            outcome: "denied",
+            metadata: { email },
+          });
+          return null;
+        }
 
         const user = await prisma.user.findUnique({ where: { email } });
         if (!user?.passwordHash) {

@@ -151,6 +151,15 @@ export async function assertWatchlistOwned(userId: string, watchlistId: string) 
   return list;
 }
 
+export async function assertGoalOwned(userId: string, goalId: string) {
+  const goal = await prisma.intelligenceGoal.findFirst({
+    where: { id: goalId, userId },
+    select: { id: true },
+  });
+  if (!goal) await deny(userId, "goal.access", "IntelligenceGoal", goalId);
+  return goal;
+}
+
 export async function assertIncomeRecordOwned(userId: string, recordId: string) {
   const record = await prisma.incomeRecord.findFirst({
     where: { id: recordId, profile: { userId } },

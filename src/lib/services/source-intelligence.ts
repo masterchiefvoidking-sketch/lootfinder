@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { recordSecurityAuditEvent } from "@/lib/auth/audit";
 import type {
   DiscoveryMethod,
   SourceIntelligenceCategory,
@@ -326,7 +327,7 @@ export async function submitSourceForReview(data: {
   return { review, isDuplicate: !!duplicate, duplicateReason: duplicate?.reason };
 }
 
-export async function approveSourceReview(reviewId: string) {
+export async function approveSourceReview(reviewId: string, adminUserId?: string) {
   const review = await prisma.sourceReview.findUnique({ where: { id: reviewId } });
   if (!review || review.status !== "PENDING") {
     throw new Error("Review not found or already processed");
@@ -370,14 +371,34 @@ export async function approveSourceReview(reviewId: string) {
   );
 
   await prisma.sourceMetrics.create({ data: { sourceId: source.id } });
+
+  await recordSecurityAuditEvent({
+    userId: adminUserId,
+    action: "source_review.approve",
+    targetType: "SourceReview",
+    targetId: reviewId,
+    outcome: "success",
+    metadata: { sourceId: source.id },
+  });
+
   return source;
 }
 
-export async function rejectSourceReview(reviewId: string, notes?: string) {
-  return prisma.sourceReview.update({
+export async function rejectSourceReview(reviewId: string, notes?: string, adminUserId?: string) {
+  const result = await prisma.sourceReview.update({
     where: { id: reviewId },
     data: { status: "REJECTED", reviewNotes: notes ?? "Rejected" },
   });
+
+  await recordSecurityAuditEvent({
+    userId: adminUserId,
+    action: "source_review.reject",
+    targetType: "SourceReview",
+    targetId: reviewId,
+    outcome: "success",
+  });
+
+  return result;
 }
 
 function inferCollectionMethod(method: DiscoveryMethod): CollectionMethod {

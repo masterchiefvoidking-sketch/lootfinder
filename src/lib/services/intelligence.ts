@@ -40,6 +40,15 @@ import type { RankableOpportunityInput } from "@/lib/ranking";
 import { DEFAULT_GOAL_TARGETS } from "@/lib/intelligence/goals";
 import { CATEGORY_LABELS } from "@/lib/constants";
 
+async function getUserOpportunityIds(userId: string): Promise<string[]> {
+  const rows = await prisma.opportunity.findMany({ where: { userId }, select: { id: true } });
+  return rows.map((r) => r.id);
+}
+
+function opportunityIdScope(oppIds: string[]) {
+  return oppIds.length ? { opportunityId: { in: oppIds } } : { opportunityId: "__none__" };
+}
+
 async function ensureDefaults() {
   const userId = await resolveUserId();
   const [settings, prefs] = await Promise.all([
@@ -91,17 +100,23 @@ async function savePreferences(prefs: LearnedPreferencesData) {
 }
 
 export async function getIntelligenceContext() {
+  const userId = await resolveUserId();
+  const oppIds = await getUserOpportunityIds(userId);
+  const oppScope = opportunityIdScope(oppIds);
+
   const [settings, prefs, outcomes, feedbackRows, interactions] = await Promise.all([
     getIntelligenceSettings(),
     getLearnedPreferences(),
     prisma.opportunityOutcome.findMany({
+      where: oppScope,
       include: { opportunity: { include: { source: true } } },
       orderBy: { createdAt: "desc" },
     }),
     prisma.recommendationFeedback.findMany({
+      where: oppScope,
       include: { opportunity: true },
     }),
-    prisma.interactionEvent.findMany({ orderBy: { createdAt: "desc" }, take: 500 }),
+    prisma.interactionEvent.findMany({ where: oppScope, orderBy: { createdAt: "desc" }, take: 500 }),
   ]);
 
   const outcomeHistory = outcomes.map((o) => ({
@@ -285,7 +300,8 @@ export async function recordOutcome(
     await recordInteraction(signal, { opportunityId, metadata: { outcome } });
   }
 
-  await refreshGoalProgress();
+  const userId = await resolveUserId();
+  await refreshGoalProgress(userId);
 
   if (data.valueCaptured && data.valueCaptured > 0) {
     const { syncFromOpportunityOutcome } = await import("./wealth");
@@ -401,8 +417,12 @@ export async function getIntelligenceDashboard(): Promise<IntelligenceDashboard>
 }
 
 export async function getGoals(): Promise<GoalProgress[]> {
-  const goals = await prisma.intelligenceGoal.findMany({ orderBy: { createdAt: "desc" } });
-  const ctx = await buildGoalContext();
+  const userId = await resolveUserId();
+  const goals = await prisma.intelligenceGoal.findMany({
+    where: { userId },
+    orderBy: { createdAt: "desc" },
+  });
+  const ctx = await buildGoalContext(userId);
   return goals.map((g) =>
     computeGoalProgress(
       {
@@ -420,7 +440,9 @@ export async function getGoals(): Promise<GoalProgress[]> {
   );
 }
 
-async function buildGoalContext() {
+async function buildGoalContext(userId: string) {
+  const oppIds = await getUserOpportunityIds(userId);
+  const oppScope = opportunityIdScope(oppIds);
   const monthStart = new Date();
   monthStart.setDate(1);
   monthStart.setHours(0, 0, 0, 0);
@@ -430,26 +452,28 @@ async function buildGoalContext() {
   const [grantWins, weekApps, savings, localEngaged, avgPaperwork, aboveMin] = await Promise.all([
     prisma.opportunityOutcome.count({
       where: {
+        ...oppScope,
         createdAt: { gte: monthStart },
         outcome: { in: ["APPROVED", "COMPLETED", "REDEEMED"] },
-        opportunity: { category: "GRANTS" },
+        opportunity: { category: "GRANTS", userId },
       },
     }),
     prisma.interactionEvent.count({
-      where: { type: "APPLICATION_STARTED", createdAt: { gte: weekStart } },
+      where: { ...oppScope, type: "APPLICATION_STARTED", createdAt: { gte: weekStart } },
     }),
     prisma.opportunityOutcome.aggregate({
-      where: { outcome: { in: ["REDEEMED", "PURCHASED", "COMPLETED"] } },
+      where: { ...oppScope, outcome: { in: ["REDEEMED", "PURCHASED", "COMPLETED"] } },
       _sum: { valueCaptured: true },
     }),
     prisma.interactionEvent.count({
       where: {
+        ...oppScope,
         type: { in: ["OPENED", "SAVED"] },
         metadata: { contains: "local" },
       },
     }),
-    prisma.opportunity.aggregate({ _avg: { paperworkBurden: true } }),
-    prisma.opportunity.count({ where: { estimatedValue: { gte: 1000 } } }),
+    prisma.opportunity.aggregate({ where: { userId }, _avg: { paperworkBurden: true } }),
+    prisma.opportunity.count({ where: { userId, estimatedValue: { gte: 1000 } } }),
   ]);
 
   return {
@@ -462,9 +486,9 @@ async function buildGoalContext() {
   };
 }
 
-async function refreshGoalProgress() {
-  const goals = await prisma.intelligenceGoal.findMany({ where: { isActive: true } });
-  const ctx = await buildGoalContext();
+async function refreshGoalProgress(userId: string) {
+  const goals = await prisma.intelligenceGoal.findMany({ where: { userId, isActive: true } });
+  const ctx = await buildGoalContext(userId);
   for (const g of goals) {
     const progress = computeGoalProgress(
       {
@@ -487,12 +511,14 @@ async function refreshGoalProgress() {
 }
 
 export async function createGoal(
+  userId: string,
   goalType: GoalType,
   title: string,
   options: { description?: string; targetValue?: number; period?: string } = {}
 ) {
   const goal = await prisma.intelligenceGoal.create({
     data: {
+      userId,
       goalType,
       title,
       description: options.description ?? "",
@@ -500,23 +526,28 @@ export async function createGoal(
       period: options.period ?? "monthly",
     },
   });
-  await refreshGoalProgress();
+  await refreshGoalProgress(userId);
   return goal;
 }
 
-export async function deleteGoal(id: string) {
-  return prisma.intelligenceGoal.delete({ where: { id } });
+export async function deleteGoal(userId: string, id: string) {
+  const { count } = await prisma.intelligenceGoal.deleteMany({ where: { id, userId } });
+  if (count === 0) throw new Error("Goal not found");
 }
 
-export async function toggleGoalActive(id: string, isActive: boolean) {
-  return prisma.intelligenceGoal.update({ where: { id }, data: { isActive } });
+export async function toggleGoalActive(userId: string, id: string, isActive: boolean) {
+  const { count } = await prisma.intelligenceGoal.updateMany({ where: { id, userId }, data: { isActive } });
+  if (count === 0) throw new Error("Goal not found");
 }
 
-export async function resetLearning() {
+export async function resetLearning(userId: string) {
   await savePreferences(resetPreferences());
-  await prisma.interactionEvent.deleteMany();
-  await prisma.opportunityOutcome.deleteMany();
-  await prisma.recommendationFeedback.deleteMany();
+  const oppIds = await getUserOpportunityIds(userId);
+  const oppScope = opportunityIdScope(oppIds);
+  await prisma.interactionEvent.deleteMany({ where: oppScope });
+  await prisma.opportunityOutcome.deleteMany({ where: oppScope });
+  await prisma.recommendationFeedback.deleteMany({ where: oppScope });
+  await auditSensitiveMutation(userId, "delete", "learning.reset", "LearnedPreferences", userId, {});
   return { success: true };
 }
 
@@ -538,7 +569,7 @@ export async function exportLearningData(includeHistory = false) {
       prisma.interactionEvent.count({ where: oppScope }),
       prisma.opportunityOutcome.count({ where: oppScope }),
       prisma.recommendationFeedback.count({ where: oppScope }),
-      prisma.intelligenceGoal.findMany(),
+      prisma.intelligenceGoal.findMany({ where: { userId } }),
       includeHistory ? prisma.interactionEvent.findMany({ where: oppScope, take: 1000 }) : Promise.resolve(undefined),
       includeHistory
         ? prisma.opportunityOutcome.findMany({ where: oppScope, include: { opportunity: true }, take: 1000 })
@@ -623,12 +654,12 @@ export async function getExplanationForOpportunity(opportunityId: string) {
   return ranking;
 }
 
-export async function seedDefaultGoalsIfEmpty() {
-  const count = await prisma.intelligenceGoal.count();
+export async function seedDefaultGoalsIfEmpty(userId: string) {
+  const count = await prisma.intelligenceGoal.count({ where: { userId } });
   if (count > 0) return;
 
-  await createGoal("FIND_GRANT_MONTHLY", "Find at least one grant this month");
-  await createGoal("INCREASE_SAVINGS", "Increase savings opportunities", {
+  await createGoal(userId, "FIND_GRANT_MONTHLY", "Find at least one grant this month");
+  await createGoal(userId, "INCREASE_SAVINGS", "Increase savings opportunities", {
     targetValue: 500,
   });
 }
