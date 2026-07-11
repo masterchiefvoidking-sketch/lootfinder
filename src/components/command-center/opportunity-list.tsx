@@ -2,8 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { Compass, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { OpportunityCard } from "@/components/opportunities/opportunity-card";
+import { EmptyState } from "@/components/ux/empty-state";
 import {
   batchArchiveAction,
   batchRescoreAction,
@@ -20,9 +23,10 @@ type ListItem = {
 interface OpportunityListProps {
   items: ListItem[];
   showBatch?: boolean;
+  basePath?: string;
 }
 
-export function OpportunityList({ items, showBatch = true }: OpportunityListProps) {
+export function OpportunityList({ items, showBatch = true, basePath = "/" }: OpportunityListProps) {
   const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
@@ -47,16 +51,24 @@ export function OpportunityList({ items, showBatch = true }: OpportunityListProp
 
   if (items.length === 0) {
     return (
-      <div className="text-center py-12 text-muted-foreground text-sm">
-        No opportunities match your filters.
-      </div>
+      <EmptyState
+        icon={Compass}
+        title="No opportunities here yet"
+        description="Try adjusting your filters, or discover new grants and deals to add to your pipeline."
+        primaryAction={{ label: "Discover opportunities", href: "/discover" }}
+        secondaryAction={{ label: "Add manually", href: "/opportunities/new" }}
+      />
     );
   }
 
   return (
     <div className="space-y-4">
       {showBatch && selected.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
+        <div
+          className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3"
+          role="status"
+          aria-live="polite"
+        >
           <span className="text-sm font-medium">{selected.size} selected</span>
           <Button size="sm" variant="outline" disabled={loading} onClick={() => runBatch(batchArchiveAction)}>
             Archive
@@ -75,6 +87,9 @@ export function OpportunityList({ items, showBatch = true }: OpportunityListProp
           >
             Mark Interested
           </Button>
+          <Button size="sm" variant="ghost" disabled={loading} onClick={() => setSelected(new Set())}>
+            Clear
+          </Button>
         </div>
       )}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -86,6 +101,7 @@ export function OpportunityList({ items, showBatch = true }: OpportunityListProp
                 checked={selected.has(opp.id)}
                 onChange={() => toggle(opp.id)}
                 className="absolute top-3 left-3 z-10 h-4 w-4 rounded border-border"
+                aria-label={`Select ${String((opp as { title?: string }).title ?? "opportunity")}`}
               />
             )}
             <div className={showBatch ? "pl-6" : ""}>
@@ -94,6 +110,12 @@ export function OpportunityList({ items, showBatch = true }: OpportunityListProp
           </div>
         ))}
       </div>
+      <p className="text-xs text-muted-foreground text-center">
+        <Link href="/discover" className="text-primary hover:underline inline-flex items-center gap-1">
+          <Plus className="h-3 w-3" />
+          Find more opportunities
+        </Link>
+      </p>
     </div>
   );
 }

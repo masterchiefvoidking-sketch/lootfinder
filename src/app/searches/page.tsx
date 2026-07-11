@@ -5,7 +5,10 @@ import { seedDiscoveryData } from "@/lib/services/discovery";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Bookmark, Play } from "lucide-react";
+import { PageHeader } from "@/components/ux/page-header";
+import { EmptyState } from "@/components/ux/empty-state";
+import { FilterBar, FilterChip } from "@/components/ux/filter-bar";
+import { Bookmark, Play } from "lucide-react";
 import type { SearchContext } from "@/generated/prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -35,46 +38,50 @@ export default async function SearchesPage({
   });
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-6 space-y-6">
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/discover">
-            <ArrowLeft className="h-4 w-4" />
-            Discover
-          </Link>
-        </Button>
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <Bookmark className="h-6 w-6 text-primary" />
-          Saved Searches
-        </h1>
-      </div>
+    <div className="page-container page-section max-w-4xl">
+      <PageHeader
+        title="Saved Searches"
+        description="Save filters you use often. Run them anytime to find matching opportunities."
+        icon={Bookmark}
+        breadcrumbs={[
+          { label: "Discover", href: "/discover" },
+          { label: "Saved Searches" },
+        ]}
+        actions={
+          <Button size="sm" asChild>
+            <Link href="/discover">New search</Link>
+          </Button>
+        }
+      />
 
-      <div className="flex flex-wrap gap-2 text-sm">
-        <Link href="/searches" className={!contextFilter ? "font-semibold" : "text-primary hover:underline"}>
-          All
-        </Link>
+      <FilterBar>
+        <FilterChip href="/searches" label="All" active={!contextFilter} />
         {(["OPPORTUNITY", "DISCOVERY", "RADAR", "MARKETPLACE"] as const).map((c) => (
-          <Link
+          <FilterChip
             key={c}
             href={`/searches?context=${c}`}
-            className={contextFilter === c ? "font-semibold" : "text-primary hover:underline"}
-          >
-            {CONTEXT_LABELS[c]}
-          </Link>
+            label={CONTEXT_LABELS[c]}
+            active={contextFilter === c}
+          />
         ))}
-      </div>
+      </FilterBar>
 
       {saved.length === 0 ? (
-        <p className="text-muted-foreground text-sm">
-          No saved searches yet. Save filters from Discover or link criteria from Radar.
-        </p>
+        <EmptyState
+          icon={Bookmark}
+          title="No saved searches yet"
+          description="Save a search from Discover to quickly re-run your favorite filters and get notified when new matches appear."
+          primaryAction={{ label: "Go to Discover", href: "/discover" }}
+          secondaryAction={{ label: "Set up Radar", href: "/radar" }}
+        />
       ) : (
         <div className="space-y-3">
           {saved.map((s) => {
             const qs = new URLSearchParams({ q: s.queryText }).toString();
-            const runHref = s.context === "OPPORTUNITY" || s.context === "DISCOVERY"
-              ? `/discover?${qs}`
-              : `/searches`;
+            const runHref =
+              s.context === "OPPORTUNITY" || s.context === "DISCOVERY"
+                ? `/discover?${qs}`
+                : `/searches`;
             return (
               <Card key={s.id}>
                 <CardHeader className="pb-2">
@@ -92,17 +99,16 @@ export default async function SearchesPage({
                   {s.queryText && <p className="text-muted-foreground">Query: {s.queryText}</p>}
                   <p className="text-xs text-muted-foreground">
                     Notifications: {s.notificationMode}
-                    {s.lastExecutedAt && (
-                      <> · Last run: {s.lastExecutedAt.toLocaleDateString()}</>
-                    )}
-                    {s.lastResultCount != null && (
-                      <> · {s.lastResultCount} results</>
-                    )}
+                    {s.lastExecutedAt && <> · Last run: {s.lastExecutedAt.toLocaleDateString()}</>}
+                    {s.lastResultCount != null && <> · {s.lastResultCount} results</>}
                   </p>
                   {s.migrationWarning && (
-                    <p className="text-xs text-amber-600">Review required: {s.migrationWarning}</p>
+                    <p className="text-xs text-amber-400">Review required: {s.migrationWarning}</p>
                   )}
-                  <Link href={runHref} className="text-primary text-xs hover:underline inline-flex items-center gap-1">
+                  <Link
+                    href={runHref}
+                    className="text-primary text-xs hover:underline inline-flex items-center gap-1 min-h-[32px]"
+                  >
                     <Play className="h-3 w-3" />
                     Run search
                   </Link>

@@ -3,6 +3,7 @@ import { resolveUserId } from "@/lib/auth/scoping";
 import { getExecutiveDashboard } from "@/lib/services/ecc";
 import { getActiveProfile } from "@/lib/services/profile";
 import { EccDashboard, EccSearchBar } from "@/components/ecc/ecc-dashboard";
+import { PageHeader } from "@/components/ux/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { PROFILE_TYPE_LABELS } from "@/lib/constants";
 import { User, Bell, LayoutDashboard } from "lucide-react";
@@ -17,16 +18,12 @@ export default async function ExecutiveCommandCenterPage() {
   ]);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <LayoutDashboard className="h-6 w-6 text-primary" />
-          Executive Command Center
-        </h1>
-        <p className="text-muted-foreground text-sm max-w-3xl">
-          What matters, what changed, and what to do next — your mission control for LootFinder.
-        </p>
-      </div>
+    <div className="page-container page-section">
+      <PageHeader
+        title="Command Center"
+        description="What needs attention, what's expiring, and what to do next — your mission control for LootFinder."
+        icon={LayoutDashboard}
+      />
 
       <EccSearchBar />
 

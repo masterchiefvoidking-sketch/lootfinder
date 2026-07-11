@@ -17,6 +17,14 @@
   --border: #2a3140;
   --ring: #f59e0b;
   --radius: 0.5rem;
+  --status-success: #22c55e;
+  --status-warning: #f59e0b;
+  --status-error: #ef4444;
+  --status-info: #3b82f6;
+  --status-neutral: #8b929a;
+  --page-padding-x: 1rem;
+  --page-padding-y: 1.5rem;
+  --section-gap: 1.5rem;
 }
 
 @theme inline {
@@ -47,4 +55,68 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Screen reader only */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* Focus visibility — WCAG AA */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Page layout tokens */
+.page-container {
+  margin-inline: auto;
+  max-width: 80rem;
+  padding-inline: var(--page-padding-x);
+  padding-block: var(--page-padding-y);
+}
+
+.page-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--section-gap);
+}
+
+/* Touch targets — minimum 44px on mobile */
+@media (max-width: 768px) {
+  button,
+  a[role="button"],
+  input[type="checkbox"],
+  input[type="radio"] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* Prevent horizontal scroll */
+html,
+body {
+  overflow-x: hidden;
 }

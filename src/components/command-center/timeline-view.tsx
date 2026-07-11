@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { History } from "lucide-react";
+import { EmptyState } from "@/components/ux/empty-state";
 
 const EVENT_LABELS: Record<string, string> = {
   CREATED: "Created",
@@ -38,7 +39,11 @@ export function TimelineView({ events }: { events: TimelineEvent[] }) {
       </CardHeader>
       <CardContent>
         {events.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No history yet.</p>
+          <EmptyState
+            icon={History}
+            title="No history yet"
+            description="Actions on this opportunity — notes, status changes, documents — will appear here."
+          />
         ) : (
           <ol className="relative border-l border-border ml-2 space-y-4">
             {events.map((event) => (

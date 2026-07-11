@@ -6,6 +6,8 @@ import {
   Archive,
   BarChart3,
   Calendar,
+  Bell,
+  Activity,
   Compass,
   Database,
   Flag,
@@ -32,10 +34,14 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { UserSessionIndicator } from "@/components/auth/user-session-indicator";
+import { CommandPaletteTrigger } from "@/components/ux/app-providers";
+import { MobileNavSheet } from "@/components/ux/mobile-nav-sheet";
 
 const sidebarLinks = [
   { href: "/", label: "Command Center", icon: LayoutDashboard },
   { href: "/discover", label: "Discover", icon: Compass },
+  { href: "/timeline", label: "Activity", icon: Activity },
+  { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/projects", label: "Projects", icon: FolderKanban },
   { href: "/network", label: "Network", icon: Network },
   { href: "/opportunities/new", label: "New Opportunities", icon: Plus },
@@ -78,7 +84,7 @@ export function CommandCenterShell({ children }: { children: React.ReactNode }) 
             <span>LootFinder</span>
           </Link>
         </div>
-        <nav className="flex-1 overflow-y-auto p-2 space-y-0.5">
+        <nav className="flex-1 overflow-y-auto p-2 space-y-0.5" aria-label="Main navigation">
           {sidebarLinks.map(({ href, label, icon: Icon }) => {
             const active =
               href === "/"
@@ -89,13 +95,14 @@ export function CommandCenterShell({ children }: { children: React.ReactNode }) 
                 key={href}
                 href={href}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors",
+                  "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors min-h-[40px]",
                   active
                     ? "bg-primary/10 text-primary font-medium"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                 )}
+                aria-current={active ? "page" : undefined}
               >
-                <Icon className="h-4 w-4 shrink-0" />
+                <Icon className="h-4 w-4 shrink-0" aria-hidden />
                 {label}
               </Link>
             );
@@ -105,28 +112,35 @@ export function CommandCenterShell({ children }: { children: React.ReactNode }) 
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="lg:hidden flex h-14 items-center border-b border-border px-4 gap-2 overflow-x-auto">
-          <Link href="/" className="font-bold text-primary shrink-0 flex items-center gap-1">
+        <header className="flex h-14 items-center border-b border-border px-4 gap-2 shrink-0">
+          <MobileNavSheet />
+          <Link href="/" className="font-bold text-primary shrink-0 flex items-center gap-1 lg:hidden">
             <Compass className="h-4 w-4" />
             LootFinder
           </Link>
-          <nav className="flex gap-1">
-            {sidebarLinks.slice(0, 6).map(({ href, label, icon: Icon }) => (
-              <Link
-                key={href}
-                href={href}
-                className={cn(
-                  "flex items-center gap-1 rounded-md px-2 py-1.5 text-xs whitespace-nowrap",
-                  pathname === href ? "bg-primary/10 text-primary" : "text-muted-foreground"
-                )}
-              >
-                <Icon className="h-3 w-3" />
-                {label.split(" ")[0]}
-              </Link>
-            ))}
-          </nav>
+          <div className="flex-1 hidden sm:flex justify-center max-w-md mx-auto">
+            <CommandPaletteTrigger className="w-full max-w-sm" />
+          </div>
+          <div className="flex items-center gap-1 ml-auto">
+            <Link
+              href="/notifications"
+              className="rounded-md p-2 text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center"
+              aria-label="Notifications"
+            >
+              <Bell className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/timeline"
+              className="rounded-md p-2 text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center hidden sm:flex"
+              aria-label="Activity timeline"
+            >
+              <Activity className="h-4 w-4" />
+            </Link>
+          </div>
         </header>
-        <div className="flex-1 overflow-auto">{children}</div>
+        <main id="main-content" className="flex-1 overflow-auto" tabIndex={-1}>
+          {children}
+        </main>
       </div>
     </div>
   );

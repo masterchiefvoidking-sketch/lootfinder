@@ -14,6 +14,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DISCOVERY_DISCLAIMER } from "@/lib/discovery/types";
+import { PageHeader } from "@/components/ux/page-header";
+import { EmptyState } from "@/components/ux/empty-state";
 import { Search, TrendingUp, Bookmark, History, BarChart3, Layers } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -34,16 +36,13 @@ export default async function DiscoverPage({
   ]);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <Search className="h-6 w-6 text-primary" />
-          Opportunity Search Engine
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1 max-w-3xl">
-          Discover grants, rebates, loans, and deals from approved sources. {DISCOVERY_DISCLAIMER}
-        </p>
-      </div>
+    <div className="page-container page-section">
+      <PageHeader
+        title="Discover"
+        description={`Find grants, rebates, loans, and deals from approved sources. ${DISCOVERY_DISCLAIMER}`}
+        icon={Search}
+        breadcrumbs={[{ label: "Command Center", href: "/" }, { label: "Discover" }]}
+      />
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <MetricCard icon={Search} title="Indexed Opportunities" value={String(dashboard.totalOpportunities)} />
@@ -91,7 +90,13 @@ export default async function DiscoverPage({
             <SavedSearchForm query={filters.q} filters={filters as Record<string, unknown>} />
           </div>
           {searchResults.items.length === 0 ? (
-            <p className="text-center py-12 text-muted-foreground">No opportunities match your search.</p>
+            <EmptyState
+              icon={Search}
+              title="No results found"
+              description="Try different keywords, remove filters, or browse curated collections below."
+              primaryAction={{ label: "Clear search", href: "/discover" }}
+              secondaryAction={{ label: "Add opportunity", href: "/opportunities/new" }}
+            />
           ) : (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {searchResults.items.map((item) => (
