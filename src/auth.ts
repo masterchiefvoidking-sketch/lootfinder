@@ -20,15 +20,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const password = credentials?.password?.toString();
         if (!email || !password) return null;
 
-        const limit = checkRateLimit(`sign-in:${email}`);
-        if (!limit.allowed) {
-          await recordSecurityAuditEvent({
-            action: "auth.sign_in_rate_limited",
-            targetType: "User",
-            outcome: "denied",
-            metadata: { email },
-          });
-          return null;
+        if (process.env.E2E_DISABLE_SIGN_IN_RATE_LIMIT !== "1") {
+          const limit = checkRateLimit(`sign-in:${email}`);
+          if (!limit.allowed) {
+            await recordSecurityAuditEvent({
+              action: "auth.sign_in_rate_limited",
+              targetType: "User",
+              outcome: "denied",
+              metadata: { email },
+            });
+            return null;
+          }
         }
 
         const user = await prisma.user.findUnique({ where: { email } });
