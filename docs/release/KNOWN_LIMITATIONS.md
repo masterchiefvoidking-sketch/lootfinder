@@ -57,9 +57,9 @@
 
 ## Operational
 
-- **30–90 day operational pilot not yet completed** (Campaign 7)
-- Financial impact metrics require real-world evidence
-- False positive / AI quality rates unknown until pilot
+- **Campaign 7 pilot required before `v1.0.0`** — see `OPERATIONAL_PILOT_PLAN.md`
+- Minimum 7 days real-world use recommended (14–30 days)
+- Financial impact metrics require real evidence
 
 ## Technical Debt Accepted for RC0 Merge
 

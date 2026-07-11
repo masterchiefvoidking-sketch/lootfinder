@@ -39,6 +39,14 @@
 
 Campaign 7 operational pilot is **not** a merge blocker for RC0 engineering certification. It is required before **`v1.0.0` production** promotion.
 
+## Main Integration Status
+
+**Integration PR #38** targets `main` with the complete certified V1 tree.
+
+RC0 source: `2841d4281c50186604615439ae58307d5a8562ff`  
+Tree equivalence: **IDENTICAL**  
+PRs #1–#37: **Superseded** by final integration
+
 ## Unanimous Engineering Vote
 
-**14 YES / 0 NO / 0 ABSTAIN**
+**14 YES / 0 NO / 0 ABSTAIN** (unchanged from RC0)

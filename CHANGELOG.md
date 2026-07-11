@@ -2,9 +2,17 @@
 
 All notable changes to LootFinder are documented here.
 
-## [1.0.0-rc1] — 2026-07-11 (Release Candidate)
+## [1.0.0-rc1] — 2026-07-11 (Main Integration)
 
-### Major Systems
+### Main-Branch Integration
+
+- Complete LootFinder V1 stack (41 commits) integrated to `main` via `release/lootfinder-v1-rc1`
+- PR stack #1–#37 superseded by final integration PR #38
+- Tree-equivalent to RC0 certified commit `2841d42`
+- GitHub Actions CI enabled
+- Integration audit suite in `docs/release/`
+
+### RC0 Certification (included)
 
 - **Opportunity Engine** — Discovery, scoring (0–100 Loot Score), ranking, pipeline, watchlist
 - **Source Engine** — Legal intake: manual, URL, CSV, newsletter, JSON, saved searches, review queue

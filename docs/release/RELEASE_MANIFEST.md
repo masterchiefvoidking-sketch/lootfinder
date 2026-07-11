@@ -4,9 +4,10 @@
 
 | Field | Value |
 |-------|-------|
-| **Version** | 1.0.0-rc1 (prepared, not tagged) |
-| **Commit** | `eeaa6e2` — see `git rev-parse HEAD` at tag time |
-| **Branch** | `cursor/rc0-certification-2f90` → target `main` |
+| **Version** | 1.0.0-rc1 (main integration) |
+| **Commit** | `2841d4281c50186604615439ae58307d5a8562ff` (RC0 certified; squash merge produces new SHA) |
+| **Branch** | `release/lootfinder-v1-rc1` → `main` |
+| **Integration PR** | #38 |
 | **Schema** | Prisma 7.8.0 |
 | **Migrations** | 26 |
 | **Features** | 29 major (see `V1_FEATURE_MANIFEST.md`) |
@@ -39,4 +40,4 @@ git tag -a v1.0.0-rc1 -m "LootFinder V1.0.0 Release Candidate 1"
 git push origin v1.0.0-rc1
 ```
 
-**Do not tag automatically.**
+**Do not tag until post-merge validation passes on `main`.**
