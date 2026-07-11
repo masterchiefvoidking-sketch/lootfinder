@@ -2,7 +2,6 @@ import Link from "next/link";
 import { requireAuthContext } from "@/lib/auth";
 import {
   listConnectorInstallations,
-  listConnectorDefinitions,
   getConnectorHealth,
 } from "@/lib/connectors/service";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ux/page-header";
 import { EmptyState } from "@/components/ux/empty-state";
 import { Plug } from "lucide-react";
+import { getCachedConnectorCatalog } from "@/lib/performance/cache";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,7 @@ export default async function ConnectorsPage() {
   const ctx = await requireAuthContext();
   const [installations, definitions] = await Promise.all([
     listConnectorInstallations(ctx.userId),
-    Promise.resolve(listConnectorDefinitions()),
+    Promise.resolve(getCachedConnectorCatalog()),
   ]);
 
   const healthRows = await Promise.all(

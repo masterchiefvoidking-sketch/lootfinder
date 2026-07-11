@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import type { OpportunitySearchFilters } from "@/lib/command-center/filters";
 import { EFFORT_TIME_MINUTES } from "@/lib/command-center/constants";
+import { PERF_LIMITS, clampPageSize } from "@/lib/performance";
 import {
   getOpportunityCandidates,
   toRankableInputs,
@@ -108,7 +109,7 @@ export async function searchOpportunities(
   filters: OpportunitySearchFilters = {},
 ) {
   const page = filters.page ?? 1;
-  const pageSize = Math.min(filters.pageSize ?? 24, 100);
+  const pageSize = clampPageSize(filters.pageSize);
   const where = buildWhereClause(filters, userId);
 
   const [total, opportunities, profile] = await Promise.all([
@@ -195,9 +196,10 @@ export async function getCommandCenterStats(userId: string) {
     legendary,
     expiringSoon,
     activeApplications,
-    opportunities,
-    wonLoot,
-    scores,
+    activeValueAgg,
+    wonValueAgg,
+    scoreAgg,
+    closedGroups,
   ] = await Promise.all([
     prisma.opportunity.count({ where: { userId } }),
     prisma.opportunity.count({ where: { userId, createdAt: { gte: today } } }),
@@ -208,37 +210,32 @@ export async function getCommandCenterStats(userId: string) {
     prisma.savedLoot.count({
       where: { userId, status: { in: ["APPLYING", "WAITING", "RESEARCHING"] } },
     }),
-    prisma.opportunity.findMany({
-      where: { userId },
-      include: { score: true, savedLoot: true },
+    prisma.opportunity.aggregate({
+      where: {
+        userId,
+        savedLoot: { status: { notIn: ["WON", "LOST", "ARCHIVED"] } },
+      },
+      _sum: { estimatedValue: true },
     }),
-    prisma.savedLoot.findMany({
-      where: { userId, status: "WON" },
-      include: { opportunity: true },
+    prisma.opportunity.aggregate({
+      where: { userId, savedLoot: { status: "WON" } },
+      _sum: { estimatedValue: true },
     }),
-    prisma.opportunityScore.findMany({
+    prisma.opportunityScore.aggregate({
       where: { opportunity: { userId } },
-      select: { totalScore: true, easeScore: true },
+      _avg: { totalScore: true, easeScore: true },
+    }),
+    prisma.savedLoot.groupBy({
+      by: ["status"],
+      where: { userId, status: { in: ["WON", "LOST"] } },
+      _count: { _all: true },
     }),
   ]);
 
-  const activeOpps = opportunities.filter(
-    (o) => o.savedLoot && !["WON", "LOST", "ARCHIVED"].includes(o.savedLoot.status)
-  );
-  const estimatedPotential = activeOpps.reduce((s, o) => s + o.estimatedValue, 0);
-  const totalWonValue = wonLoot.reduce((s, w) => s + w.opportunity.estimatedValue, 0);
-  const avgScore = scores.length
-    ? Math.round(scores.reduce((s, x) => s + x.totalScore, 0) / scores.length)
-    : 0;
-  const avgEffort = scores.length
-    ? Math.round(scores.reduce((s, x) => s + x.easeScore, 0) / scores.length)
-    : 0;
-
-  const closed = opportunities.filter((o) =>
-    o.savedLoot && ["WON", "LOST"].includes(o.savedLoot.status)
-  );
-  const won = closed.filter((o) => o.savedLoot?.status === "WON").length;
-  const successRate = closed.length ? Math.round((won / closed.length) * 100) : 0;
+  const won = closedGroups.find((g) => g.status === "WON")?._count._all ?? 0;
+  const lost = closedGroups.find((g) => g.status === "LOST")?._count._all ?? 0;
+  const closed = won + lost;
+  const successRate = closed ? Math.round((won / closed) * 100) : 0;
 
   return {
     total,
@@ -246,10 +243,10 @@ export async function getCommandCenterStats(userId: string) {
     legendary,
     expiringSoon,
     activeApplications,
-    estimatedPotential,
-    totalWonValue,
-    avgScore,
-    avgEffort,
+    estimatedPotential: activeValueAgg._sum.estimatedValue ?? 0,
+    totalWonValue: wonValueAgg._sum.estimatedValue ?? 0,
+    avgScore: Math.round(scoreAgg._avg.totalScore ?? 0),
+    avgEffort: Math.round(scoreAgg._avg.easeScore ?? 0),
     successRate,
   };
 }
@@ -259,6 +256,7 @@ export async function getPipelineBoard(userId: string) {
     where: { userId },
     include: opportunityInclude,
     orderBy: { updatedAt: "desc" },
+    take: PERF_LIMITS.pipeline.max,
   });
 
   const profile = await getActiveProfileForMatching(userId);
