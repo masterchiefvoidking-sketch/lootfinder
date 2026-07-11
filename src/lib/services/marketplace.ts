@@ -30,7 +30,34 @@ import {
   type DealBreakdown,
 } from "@/lib/marketplace";
 import { requireProfileScope, whereProfileOwned } from "@/lib/auth/profile-scope";
+import { publishNotification } from "@/lib/notifications";
 import { parseJsonArray } from "@/lib/utils";
+
+async function publishPriceAlertNotification(
+  profileId: string | null | undefined,
+  alert: { id: string; listingId?: string | null; title: string; message: string },
+) {
+  if (!profileId) return;
+  const profile = await prisma.userProfile.findUnique({
+    where: { id: profileId },
+    select: { userId: true },
+  });
+  if (!profile) return;
+  await publishNotification({
+    userId: profile.userId,
+    profileId,
+    type: "MARKETPLACE_PRICE_ALERT",
+    category: "OPPORTUNITY",
+    priority: "MEDIUM",
+    title: alert.title,
+    message: alert.message,
+    source: alert.listingId ? { type: "LISTING", id: alert.listingId } : null,
+    action: alert.listingId
+      ? { label: "View listing", url: `/marketplace/listings/${alert.listingId}` }
+      : { label: "View alerts", url: "/marketplace/alerts" },
+    dedupe: { key: `price-alert:${alert.id}` },
+  });
+}
 
 export async function analyzeAndRateListing(listingId: string) {
   const listing = await prisma.listing.findUnique({
@@ -182,7 +209,7 @@ export async function updateListingPrice(listingId: string, newPrice: number) {
   });
 
   for (const a of alerts) {
-    await prisma.priceAlert.create({
+    const created = await prisma.priceAlert.create({
       data: {
         listingId,
         alertType: a.alertType,
@@ -193,6 +220,7 @@ export async function updateListingPrice(listingId: string, newPrice: number) {
         triggeredAt: new Date(),
       },
     });
+    await publishPriceAlertNotification(created.profileId, created);
   }
 
   return analyzeAndRateListing(listingId);
@@ -412,7 +440,7 @@ export async function getWishlistMatches(wishlistId: string) {
         savingsThreshold: wishlist.savingsThreshold ?? undefined,
       });
       for (const a of alerts) {
-        await prisma.priceAlert.create({
+        const created = await prisma.priceAlert.create({
           data: {
             profileId: wishlist.profileId,
             wishlistId: wishlist.id,
@@ -423,7 +451,10 @@ export async function getWishlistMatches(wishlistId: string) {
             isTriggered: true,
             triggeredAt: new Date(),
           },
-        }).catch(() => {});
+        }).catch(() => null);
+        if (created) {
+          await publishPriceAlertNotification(wishlist.profileId, created);
+        }
       }
     }
   }

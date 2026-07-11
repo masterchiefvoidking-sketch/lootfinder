@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:integration": "vitest run src/lib/security/",
     "test:e2e": "playwright test",
+    "verify:notifications": "npx tsx scripts/verify-notification-migration.ts",
     "typecheck": "tsc --noEmit",
     "db:migrate": "prisma migrate dev",
     "db:seed": "node -r tsconfig-paths/register --import tsx prisma/seed.ts",

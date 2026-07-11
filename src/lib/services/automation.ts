@@ -36,6 +36,13 @@ import { calculateLootScore } from "@/lib/scoring";
 import { opportunityToScoringInput } from "@/lib/actions/plan";
 import { getActiveProfileForMatching } from "./profile";
 import { recordTimelineEvent } from "./timeline";
+import {
+  publishNotification,
+  listActiveNotifications,
+  markNotificationRead as markCanonicalNotificationRead,
+  categoryForType,
+  priorityForType,
+} from "@/lib/notifications";
 
 async function ensureAutomationDefaults(userId: string) {
   const settings = await prisma.automationSettings.findUnique({ where: { userId } });
@@ -605,15 +612,30 @@ export async function createSmartNotification(userId: string, input: Notificatio
     return null;
   }
 
-  const notification = await prisma.notification.create({
-    data: {
-      userId,
-      type: input.type,
-      title: input.title,
-      message: input.message,
-      opportunityId: input.opportunityId ?? null,
-      sourceId: input.sourceId ?? null,
-    },
+  const dedupeKey = input.opportunityId
+    ? `automation:${input.type}:${input.opportunityId}`
+    : input.sourceId
+      ? `automation:${input.type}:source:${input.sourceId}`
+      : `automation:${input.type}:${input.title}`;
+
+  const notification = await publishNotification({
+    userId,
+    type: input.type,
+    category: categoryForType(input.type),
+    priority: priorityForType(input.type),
+    title: input.title,
+    message: input.message,
+    opportunityId: input.opportunityId,
+    legacySourceId: input.sourceId,
+    source: input.opportunityId
+      ? { type: "OPPORTUNITY", id: input.opportunityId }
+      : input.sourceId
+        ? { type: "SOURCE", id: input.sourceId }
+        : null,
+    action: input.opportunityId
+      ? { label: "View opportunity", url: `/opportunities/${input.opportunityId}` }
+      : null,
+    dedupe: { key: dedupeKey },
   });
 
   await logAutomationEvent({
@@ -749,7 +771,13 @@ export async function createApprovalRequest(
   description = "",
   preparedData: Record<string, unknown> = {}
 ) {
-  return prisma.approvalRequest.create({
+  const opp = await prisma.opportunity.findUnique({
+    where: { id: opportunityId },
+    select: { userId: true },
+  });
+  if (!opp) throw new Error("Opportunity not found");
+
+  const approval = await prisma.approvalRequest.create({
     data: {
       opportunityId,
       type,
@@ -758,6 +786,25 @@ export async function createApprovalRequest(
       preparedData: JSON.stringify(preparedData),
     },
   });
+
+  await publishNotification({
+    userId: opp.userId,
+    type: "APPROVAL_REQUIRED",
+    category: "APPROVAL",
+    priority: "HIGH",
+    title,
+    message: description || `Approval required: ${title}`,
+    source: { type: "APPROVAL", id: approval.id },
+    action: {
+      label: "Review approval",
+      url: `/automations/approvals`,
+    },
+    dedupe: { key: `approval:${approval.id}` },
+    opportunityId,
+    metadata: { approvalType: type },
+  });
+
+  return approval;
 }
 
 export async function resolveApprovalRequest(
@@ -800,18 +847,11 @@ export async function getPendingApprovals(userId: string) {
 }
 
 export async function getNotifications(userId: string, unreadOnly = false) {
-  return prisma.notification.findMany({
-    where: unreadOnly
-      ? { userId, isRead: false, isSuppressed: false }
-      : { userId, isSuppressed: false },
-    include: { opportunity: { select: { id: true, title: true } } },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-  });
+  return listActiveNotifications(userId, unreadOnly);
 }
 
-export async function markNotificationRead(id: string) {
-  return prisma.notification.update({ where: { id }, data: { isRead: true } });
+export async function markNotificationRead(userId: string, id: string) {
+  return markCanonicalNotificationRead(userId, id);
 }
 
 export async function getAutomationLogs(limit = 50) {

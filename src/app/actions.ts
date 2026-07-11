@@ -259,7 +259,8 @@ export async function deleteProfileAction(profileId: string) {
 export async function markAlertReadAction(id: string) {
   const ctx = await requireAuthContext();
 
-  await markAlertRead(id);
+  await markAlertRead(ctx.userId, id);
+  revalidatePath("/notifications");
   revalidatePath("/alerts");
   return { success: true };
 }
@@ -806,8 +807,71 @@ export async function markNotificationReadAction(id: string) {
   const ctx = await requireAuthContext();
   await assertNotificationOwned(ctx.userId, id);
 
-  await markNotificationRead(id);
+  await markNotificationRead(ctx.userId, id);
+  revalidatePath("/notifications");
   revalidatePath("/automations/notifications");
+  return { success: true };
+}
+
+export async function markNotificationUnreadAction(id: string) {
+  const ctx = await requireAuthContext();
+  await assertNotificationOwned(ctx.userId, id);
+  const { markNotificationUnread } = await import("@/lib/notifications");
+  await markNotificationUnread(ctx.userId, id);
+  revalidatePath("/notifications");
+  return { success: true };
+}
+
+export async function snoozeNotificationAction(id: string, hours: number) {
+  const ctx = await requireAuthContext();
+  await assertNotificationOwned(ctx.userId, id);
+  const { snoozeNotification } = await import("@/lib/notifications");
+  const until = new Date(Date.now() + hours * 60 * 60 * 1000);
+  await snoozeNotification(ctx.userId, id, until);
+  revalidatePath("/notifications");
+  return { success: true };
+}
+
+export async function dismissNotificationAction(id: string) {
+  const ctx = await requireAuthContext();
+  await assertNotificationOwned(ctx.userId, id);
+  const { dismissNotification } = await import("@/lib/notifications");
+  await dismissNotification(ctx.userId, id);
+  revalidatePath("/notifications");
+  return { success: true };
+}
+
+export async function archiveNotificationAction(id: string) {
+  const ctx = await requireAuthContext();
+  await assertNotificationOwned(ctx.userId, id);
+  const { archiveNotification } = await import("@/lib/notifications");
+  await archiveNotification(ctx.userId, id);
+  revalidatePath("/notifications");
+  return { success: true };
+}
+
+export async function restoreNotificationAction(id: string) {
+  const ctx = await requireAuthContext();
+  await assertNotificationOwned(ctx.userId, id);
+  const { restoreNotification } = await import("@/lib/notifications");
+  await restoreNotification(ctx.userId, id);
+  revalidatePath("/notifications");
+  return { success: true };
+}
+
+export async function bulkMarkNotificationsReadAction(ids: string[]) {
+  const ctx = await requireAuthContext();
+  const { bulkMarkNotificationsRead } = await import("@/lib/notifications");
+  await bulkMarkNotificationsRead(ctx.userId, ids);
+  revalidatePath("/notifications");
+  return { success: true };
+}
+
+export async function bulkArchiveNotificationsAction(ids: string[]) {
+  const ctx = await requireAuthContext();
+  const { bulkArchiveNotifications } = await import("@/lib/notifications");
+  await bulkArchiveNotifications(ctx.userId, ids);
+  revalidatePath("/notifications");
   return { success: true };
 }
 
@@ -1249,20 +1313,24 @@ export async function generateProjectReportAction(
 
 export async function dismissEccNotificationAction(id: string) {
   const ctx = await requireAuthContext();
+  await assertNotificationOwned(ctx.userId, id);
 
   const { dismissNotification } = await import("@/lib/services/ecc");
-  await dismissNotification(id);
+  await dismissNotification(ctx.userId, id);
   revalidatePath("/");
+  revalidatePath("/notifications");
   return { success: true };
 }
 
 export async function snoozeEccNotificationAction(id: string, hours: number) {
   const ctx = await requireAuthContext();
+  await assertNotificationOwned(ctx.userId, id);
 
   const { snoozeNotification } = await import("@/lib/services/ecc");
   const until = new Date(Date.now() + hours * 60 * 60 * 1000);
-  await snoozeNotification(id, until);
+  await snoozeNotification(ctx.userId, id, until);
   revalidatePath("/");
+  revalidatePath("/notifications");
   return { success: true };
 }
 
