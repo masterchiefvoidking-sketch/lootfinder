@@ -20,6 +20,7 @@ import { canonicalToDiscoveryFilters } from "./filters/opportunity";
 import { buildOpportunityWhere } from "./filters/opportunity";
 import { FILTER_SCHEMA_VERSION, SAVED_SEARCH_VERSION } from "./version";
 import { migrateLegacySavedSearchesForUser } from "./migrate";
+import { PERF_LIMITS } from "@/lib/performance";
 
 function mapRecord(row: {
   id: string;
@@ -158,6 +159,7 @@ export async function listSavedSearches(
       ...(opts?.activeOnly ? { isActive: true } : {}),
     },
     orderBy: { updatedAt: "desc" },
+    take: PERF_LIMITS.savedSearches.max,
   });
   return rows.map(mapRecord);
 }

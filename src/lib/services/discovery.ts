@@ -219,14 +219,14 @@ export async function discoverySearch(
     },
   });
 
-  for (const [idx, item] of paginated.items.entries()) {
-    await prisma.searchResult.create({
-      data: {
+  if (paginated.items.length > 0) {
+    await prisma.searchResult.createMany({
+      data: paginated.items.map((item, idx) => ({
         searchQueryId: queryRecord.id,
         opportunityId: item.id,
         rank: idx + 1 + (paginated.page - 1) * paginated.pageSize,
         rankingFactors: JSON.stringify(item.ranking.factors),
-      },
+      })),
     });
   }
 

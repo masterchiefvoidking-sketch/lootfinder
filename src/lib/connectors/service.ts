@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { assertConnectorOwned } from "@/lib/auth/ownership";
+import { PERF_LIMITS, clampLimit } from "@/lib/performance";
 import { auditSensitiveMutation } from "@/lib/auth/audit";
 import { AuthorizationError } from "@/lib/auth/authorization";
 import {
@@ -126,6 +127,7 @@ export async function listConnectorInstallations(
       ...(opts?.connectorKey ? { connectorKey: opts.connectorKey } : {}),
     },
     orderBy: { updatedAt: "desc" },
+    take: PERF_LIMITS.connectorInstallations.max,
   });
 }
 
@@ -413,10 +415,15 @@ export async function listConnectorExecutions(
   opts?: { limit?: number; cursor?: string },
 ) {
   await assertConnectorOwned(userId, installationId);
+  const limit = clampLimit(
+    opts?.limit,
+    PERF_LIMITS.connectorExecutions.default,
+    PERF_LIMITS.connectorExecutions.max,
+  );
   return prisma.connectorExecution.findMany({
     where: { userId, connectorInstallationId: installationId },
     orderBy: { startedAt: "desc" },
-    take: opts?.limit ?? 50,
+    take: limit + 1,
     ...(opts?.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
   });
 }

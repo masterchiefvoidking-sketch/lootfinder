@@ -5,6 +5,7 @@ import { AuthorizationError } from "@/lib/auth/authorization";
 import { publishTimelineEvent, publishTimelineEventBatch, mapActivityEventRecord } from "./bus";
 import { buildActivityWhere } from "./filters";
 import { renderActivityEvent } from "./render";
+import { PERF_LIMITS, clampLimit, sliceCursorPage } from "@/lib/performance";
 import type { TimelineSearchFilters, ActivityEventRecord } from "./types";
 
 export {
@@ -16,18 +17,50 @@ export async function listTimelineEvents(
   userId: string,
   opts?: { filters?: TimelineSearchFilters; limit?: number; cursor?: string },
 ) {
+  const limit = clampLimit(
+    opts?.limit,
+    PERF_LIMITS.timeline.default,
+    PERF_LIMITS.timeline.max,
+  );
+
   const rows = await prisma.activityEvent.findMany({
     where: buildActivityWhere(userId, opts?.filters),
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: (opts?.limit ?? 50) + 1,
+    take: limit + 1,
     ...(opts?.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
+    select: {
+      id: true,
+      userId: true,
+      profileId: true,
+      category: true,
+      eventType: true,
+      severity: true,
+      priority: true,
+      visibility: true,
+      status: true,
+      title: true,
+      subtitle: true,
+      summary: true,
+      descriptionMd: true,
+      tagsJson: true,
+      sourceType: true,
+      sourceId: true,
+      relatedObjectsJson: true,
+      threadId: true,
+      correlationId: true,
+      deepLink: true,
+      publisher: true,
+      schemaVersion: true,
+      isFavorite: true,
+      createdAt: true,
+      updatedAt: true,
+    },
   });
 
-  const hasMore = rows.length > (opts?.limit ?? 50);
-  const items = rows.slice(0, opts?.limit ?? 50).map(mapActivityEventRecord);
+  const page = sliceCursorPage(rows, limit);
   return {
-    items,
-    nextCursor: hasMore ? items[items.length - 1]?.id : undefined,
+    items: page.items.map(mapActivityEventRecord),
+    nextCursor: page.nextCursor ?? undefined,
   };
 }
 
@@ -41,7 +74,37 @@ export async function searchTimelineEvents(
 
 export async function getTimelineEvent(userId: string, id: string): Promise<ActivityEventRecord> {
   await assertActivityEventOwned(userId, id);
-  const row = await prisma.activityEvent.findFirstOrThrow({ where: { id, userId } });
+  const row = await prisma.activityEvent.findFirstOrThrow({
+    where: { id, userId },
+    select: {
+      id: true,
+      userId: true,
+      profileId: true,
+      category: true,
+      eventType: true,
+      severity: true,
+      priority: true,
+      visibility: true,
+      status: true,
+      title: true,
+      subtitle: true,
+      summary: true,
+      descriptionMd: true,
+      tagsJson: true,
+      sourceType: true,
+      sourceId: true,
+      relatedObjectsJson: true,
+      threadId: true,
+      correlationId: true,
+      deepLink: true,
+      publisher: true,
+      schemaVersion: true,
+      isFavorite: true,
+      metadataJson: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
   return mapActivityEventRecord(row);
 }
 
@@ -102,12 +165,40 @@ export async function deleteTimelineEvent(userId: string, id: string) {
 }
 
 export async function renderTimelineEvent(userId: string, id: string) {
-  const event = await getTimelineEvent(userId, id);
-  const meta = await prisma.activityEvent.findFirst({
+  const row = await prisma.activityEvent.findFirst({
     where: { id, userId },
-    select: { metadataJson: true },
+    select: {
+      id: true,
+      userId: true,
+      profileId: true,
+      category: true,
+      eventType: true,
+      severity: true,
+      priority: true,
+      visibility: true,
+      status: true,
+      title: true,
+      subtitle: true,
+      summary: true,
+      descriptionMd: true,
+      tagsJson: true,
+      sourceType: true,
+      sourceId: true,
+      relatedObjectsJson: true,
+      threadId: true,
+      correlationId: true,
+      deepLink: true,
+      publisher: true,
+      schemaVersion: true,
+      isFavorite: true,
+      metadataJson: true,
+      createdAt: true,
+      updatedAt: true,
+    },
   });
-  return renderActivityEvent(event, JSON.parse(meta?.metadataJson || "{}"));
+  if (!row) await assertActivityEventOwned(userId, id);
+  const event = mapActivityEventRecord(row!);
+  return renderActivityEvent(event, JSON.parse(row!.metadataJson || "{}"));
 }
 
 export async function paginateTimeline(

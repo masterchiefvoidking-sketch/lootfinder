@@ -29,10 +29,10 @@ describe("UX utilities", () => {
 
   it("detects typing targets", () => {
     expect(isTypingTarget(null)).toBe(false);
-    expect(isTypingTarget({ tagName: "INPUT" } as EventTarget)).toBe(true);
-    expect(isTypingTarget({ tagName: "DIV" } as EventTarget)).toBe(false);
+    expect(isTypingTarget({ tagName: "INPUT" } as unknown as EventTarget)).toBe(true);
+    expect(isTypingTarget({ tagName: "DIV" } as unknown as EventTarget)).toBe(false);
     expect(
-      isTypingTarget({ tagName: "DIV", isContentEditable: true } as EventTarget),
+      isTypingTarget({ tagName: "DIV", isContentEditable: true } as unknown as EventTarget),
     ).toBe(true);
   });
 
