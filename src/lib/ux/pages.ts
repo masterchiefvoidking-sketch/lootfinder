@@ -30,6 +30,7 @@ export interface AppPageEntry {
 
 /** Canonical page registry for command palette, audits, and navigation. */
 export const APP_PAGES: AppPageEntry[] = [
+  { href: "/copilot", label: "LootLord", description: "AI executive intelligence copilot", icon: Bot, keywords: ["ai", "copilot", "assistant", "brief"], group: "Core" },
   { href: "/", label: "Command Center", description: "Dashboard and priorities", icon: LayoutDashboard, keywords: ["home", "dashboard", "ecc"], group: "Core" },
   { href: "/discover", label: "Discover", description: "Search opportunities", icon: Compass, keywords: ["search", "grants", "deals"], group: "Core" },
   { href: "/timeline", label: "Activity Timeline", description: "All activity in one place", icon: Activity, keywords: ["history", "events"], group: "Core" },
@@ -50,6 +51,7 @@ export const APP_PAGES: AppPageEntry[] = [
 ];
 
 export const COMMAND_ACTIONS = [
+  { id: "open-lootlord", label: "Ask LootLord", href: "/copilot", icon: Bot },
   { id: "search-discover", label: "Search opportunities", href: "/discover", icon: Search },
   { id: "create-opportunity", label: "Create opportunity", href: "/opportunities/new", icon: Plus },
   { id: "create-search", label: "Create saved search", href: "/searches", icon: Bookmark },
