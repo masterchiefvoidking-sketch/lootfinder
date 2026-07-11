@@ -8,7 +8,8 @@ Operations that require authentication, ownership verification, and audit events
 |-----------|---------|-----------|-------|
 | Profile delete | `profile.deleteProfile` | `userId` on profile | `profile.delete` |
 | Automation rule delete | `automation.deleteAutomationRule` | `userId` on rule | `automation.rule.delete` |
-| Saved search delete | `discovery.deleteSavedOpportunitySearch` | `assertSavedSearchOwned` | `discovery.saved_search.delete` |
+| Saved search delete | `deleteSavedSearch` | `assertCanonicalSavedSearchOwned` | `saved_search.delete` |
+| Legacy saved search delete | `deleteLegacySavedOpportunitySearch` | `assertSavedSearchOwned` | `discovery.saved_search.delete` |
 | Search history delete | `discovery.deleteSearchHistory` | `requireProfileScope` | `discovery.search_history.delete` |
 | Import draft reject | `import-queue` | `userId` | via action layer |
 | Opportunity/archive batch | `batch` | per-opportunity `userId` | partial |

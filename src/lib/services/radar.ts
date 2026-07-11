@@ -8,6 +8,8 @@ import type {
 import { getActiveProfileForMatching } from "./profile";
 import { requireProfileScope, whereProfileOwned } from "@/lib/auth/profile-scope";
 import { assertWatchlistOwned } from "@/lib/auth/ownership";
+import { createSavedSearch, getSavedSearch } from "@/lib/search";
+import { buildOpportunityWhere } from "@/lib/search/filters/opportunity";
 import { publishNotification } from "@/lib/notifications";
 import { calculateProfileMatch, opportunityToMatchingInput } from "@/lib/matching";
 import { estimateTimeMinutes } from "./command-center";
@@ -58,12 +60,30 @@ export async function createWatchlist(data: {
   description?: string;
   category?: string;
   filters?: Record<string, unknown>;
+  savedSearchId?: string;
   profileId?: string | null;
 }) {
-  const { profileId: pid } = await requireProfileScope(data.profileId);
+  const { userId, profileId: pid } = await requireProfileScope(data.profileId);
+
+  let savedSearchId = data.savedSearchId ?? null;
+  if (!savedSearchId && data.filters && Object.keys(data.filters).length > 0) {
+    const created = await createSavedSearch(userId, {
+      profileId: pid,
+      name: data.name,
+      description: data.description,
+      context: "RADAR",
+      filters: {
+        version: "search-filters-v1",
+        ...(data.category ? { categories: [data.category] } : {}),
+      },
+    });
+    savedSearchId = created.id;
+  }
+
   return prisma.radarWatchlist.create({
     data: {
       profileId: pid,
+      savedSearchId,
       name: data.name,
       description: data.description ?? "",
       category: data.category ?? "",
@@ -329,15 +349,26 @@ async function createRadarEvent(data: {
 }
 
 export async function scanAllWatchlists(profileId?: string | null) {
+  const { userId } = await requireProfileScope(profileId);
   const watchlists = await getWatchlists(profileId);
   let eventsCreated = 0;
 
   for (const wl of watchlists.filter((w) => w.isActive)) {
-    const filters = JSON.parse(wl.filters || "{}");
-    const where: Record<string, unknown> = {};
+    let where;
 
-    if (wl.category) where.category = wl.category;
-    if (filters.minValue) where.estimatedValue = { gte: filters.minValue };
+    if (wl.savedSearchId) {
+      try {
+        const search = await getSavedSearch(userId, wl.savedSearchId);
+        where = buildOpportunityWhere(userId, search.filters, search.queryText);
+      } catch {
+        continue;
+      }
+    } else {
+      const filters = JSON.parse(wl.filters || "{}") as Record<string, unknown>;
+      where = { userId } as Record<string, unknown>;
+      if (wl.category) where.category = wl.category;
+      if (filters.minValue) where.estimatedValue = { gte: filters.minValue };
+    }
 
     const opportunities = await prisma.opportunity.findMany({
       where,

@@ -151,6 +151,7 @@ export async function assertSavingsRecordOwned(userId: string, recordId: string)
   return record;
 }
 
+/** Legacy OpportunitySavedSearch ownership (read/delete during migration only). */
 export async function assertSavedSearchOwned(userId: string, searchId: string) {
   const search = await prisma.opportunitySavedSearch.findFirst({
     where: { id: searchId, profile: { userId } },
@@ -158,6 +159,24 @@ export async function assertSavedSearchOwned(userId: string, searchId: string) {
   });
   if (!search) await deny(userId, "saved_search.access", "OpportunitySavedSearch", searchId);
   return search;
+}
+
+export async function assertCanonicalSavedSearchOwned(userId: string, searchId: string) {
+  const search = await prisma.canonicalSavedSearch.findFirst({
+    where: { id: searchId, userId },
+    select: { id: true },
+  });
+  if (!search) await deny(userId, "saved_search.access", "CanonicalSavedSearch", searchId);
+  return search;
+}
+
+export async function assertSearchExecutionOwned(userId: string, executionId: string) {
+  const execution = await prisma.searchExecution.findFirst({
+    where: { id: executionId, userId },
+    select: { id: true },
+  });
+  if (!execution) await deny(userId, "search_execution.access", "SearchExecution", executionId);
+  return execution;
 }
 
 export async function opportunityOwnedByUser(userId: string, opportunityId: string): Promise<boolean> {

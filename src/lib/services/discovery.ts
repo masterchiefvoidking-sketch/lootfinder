@@ -33,7 +33,20 @@ import {
 import { getActiveProfileForMatching } from "./profile";
 import { calculateProfileMatch, opportunityToMatchingInput } from "@/lib/matching";
 import { requireProfileScope, whereProfileOwned } from "@/lib/auth/profile-scope";
-import { assertSavedSearchOwned, assertOpportunityOwned } from "@/lib/auth/ownership";
+import {
+  createSavedSearch,
+  listSavedSearches,
+  deleteSavedSearch as deleteCanonicalSavedSearch,
+  executeSavedSearch,
+  previewSavedSearch,
+  duplicateSavedSearch,
+} from "@/lib/search";
+import { discoveryToCanonicalFilters } from "@/lib/search/filters/opportunity";
+import {
+  assertSavedSearchOwned,
+  assertOpportunityOwned,
+  assertCanonicalSavedSearchOwned,
+} from "@/lib/auth/ownership";
 import { auditSensitiveMutation } from "@/lib/auth/audit";
 import { resolveUserId } from "@/lib/auth/scoping";
 
@@ -326,11 +339,7 @@ export async function getDiscoveryDashboard(profileId?: string | null) {
       orderBy: { createdAt: "desc" },
       take: 50,
     }),
-    prisma.opportunitySavedSearch.findMany({
-      where: { ...whereProfileOwned(pid), isActive: true },
-      orderBy: { updatedAt: "desc" },
-      take: 10,
-    }),
+    listSavedSearches(userId, { profileId: pid, activeOnly: true }),
     getOpportunityCandidates({
       userId,
       profileId: pid,
@@ -434,30 +443,32 @@ export async function saveOpportunitySearch(data: {
   refreshSchedule?: string;
   profileId?: string;
 }) {
-  const { profileId } = await requireProfileScope(data.profileId);
-  return prisma.opportunitySavedSearch.create({
-    data: {
-      profileId,
-      name: data.name,
-      query: data.query ?? "",
-      filters: JSON.stringify(data.filters ?? {}),
-      priority: data.priority ?? "MEDIUM",
-      notes: data.notes ?? "",
-      tags: JSON.stringify(data.tags ?? []),
-      refreshSchedule: data.refreshSchedule ?? "DAILY",
-    },
+  const { userId, profileId } = await requireProfileScope(data.profileId);
+  const canonicalFilters = discoveryToCanonicalFilters(data.filters ?? {});
+  return createSavedSearch(userId, {
+    profileId,
+    name: data.name,
+    description: data.notes ?? "",
+    context: "OPPORTUNITY",
+    queryText: data.query,
+    filters: canonicalFilters,
+    notificationMode: data.refreshSchedule ? "IN_APP" : "NONE",
   });
 }
 
 export async function getSavedOpportunitySearches(profileId?: string | null) {
-  const { profileId: pid } = await requireProfileScope(profileId);
-  return prisma.opportunitySavedSearch.findMany({
-    where: whereProfileOwned(pid),
-    orderBy: { updatedAt: "desc" },
-  });
+  const { userId, profileId: pid } = await requireProfileScope(profileId);
+  return listSavedSearches(userId, { profileId: pid, context: "OPPORTUNITY" });
 }
 
 export async function deleteSavedOpportunitySearch(id: string) {
+  const { userId } = await requireProfileScope();
+  await assertCanonicalSavedSearchOwned(userId, id);
+  return deleteCanonicalSavedSearch(userId, id);
+}
+
+/** @deprecated Use assertCanonicalSavedSearchOwned — legacy OpportunitySavedSearch IDs may still exist */
+export async function deleteLegacySavedOpportunitySearch(id: string) {
   const { userId } = await requireProfileScope();
   await assertSavedSearchOwned(userId, id);
   const result = await prisma.opportunitySavedSearch.delete({ where: { id } });
@@ -614,31 +625,25 @@ export async function seedDiscoveryData() {
     });
   }
 
-  const count = await prisma.opportunitySavedSearch.count();
+  const count = await prisma.canonicalSavedSearch.count({ where: { context: "OPPORTUNITY" } });
   if (count > 0) return;
 
-  const { profileId: pid } = await requireProfileScope();
-  await prisma.opportunitySavedSearch.createMany({
-    data: [
-      {
-        profileId: pid,
-        name: "Contractor Grants",
-        query: "business grants contractors",
-        filters: JSON.stringify({ categories: ["GRANTS", "BUSINESS_FUNDING"] }),
-        priority: "HIGH",
-        tags: JSON.stringify(["construction", "grants"]),
-        refreshSchedule: "DAILY",
-      },
-      {
-        profileId: pid,
-        name: "HVAC Rebates",
-        query: "HVAC rebates energy",
-        filters: JSON.stringify({ q: "HVAC energy rebate" }),
-        priority: "MEDIUM",
-        tags: JSON.stringify(["energy", "rebates"]),
-        refreshSchedule: "WEEKLY",
-      },
-    ],
+  const { userId, profileId: pid } = await requireProfileScope();
+  await createSavedSearch(userId, {
+    profileId: pid,
+    name: "Contractor Grants",
+    context: "OPPORTUNITY",
+    queryText: "business grants contractors",
+    filters: discoveryToCanonicalFilters({ categories: ["GRANTS", "BUSINESS_FUNDING"] }),
+    notificationMode: "IN_APP",
+  });
+  await createSavedSearch(userId, {
+    profileId: pid,
+    name: "HVAC Rebates",
+    context: "OPPORTUNITY",
+    queryText: "HVAC rebates energy",
+    filters: discoveryToCanonicalFilters({ q: "HVAC energy rebate" }),
+    notificationMode: "DIGEST",
   });
 
   await prisma.searchAnalytics.upsert({

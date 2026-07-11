@@ -70,6 +70,7 @@ LootFinder requires authentication for all application routes except `/sign-in` 
 | `npm run verify:financial-truth` | Canonical financial truth checks |
 | `npm run verify:verification-truth` | Canonical verification trust checks |
 | `npm run verify:notifications` | Canonical notification migration checks |
+| `npm run verify:saved-searches` | Canonical saved-search consolidation checks |
 | `npm run db:seed` | Load demo data for seed user |
 | `npm run db:reset` | Reset DB and re-seed |
 

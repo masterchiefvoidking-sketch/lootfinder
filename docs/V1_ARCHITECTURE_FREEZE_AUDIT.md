@@ -239,14 +239,14 @@ LootFinder has **all 18 v1 modules implemented** at the library and UI level, bu
 | **Purpose** | NL query, semantic expansion, ranking, collections, saved searches |
 | **Status** | Implemented |
 | **Public APIs** | `src/lib/discovery/*`, `src/lib/services/discovery.ts`; `/discover/*` |
-| **Models** | `SearchQuery`, `SearchResult`, `OpportunitySavedSearch`, `SearchHistory`, `DiscoveryFeed`, `OpportunityCollection` |
-| **Dependencies** | Matching, intelligence, profile |
-| **Duplicates** | `SavedSearch` (sources) vs `OpportunitySavedSearch`; ECC search; command-center filters |
-| **Tests** | `discovery/discovery.test.ts` — strong |
-| **Security** | No rate limiting |
-| **Performance** | **`fetchAllOpportunities()` loads entire table** — scale blocker |
-| **UX** | Feed sections lack titles on landing |
-| **Cleanup** | DB-level filter/pagination; merge saved search models |
+| **Models** | `CanonicalSavedSearch`, `SearchExecution`, `SearchHistory`, `SearchQuery`, `OpportunitySavedSearch` (legacy read-only), `DiscoveryFeed`, `OpportunityCollection` |
+| **Dependencies** | Matching, intelligence, profile, Phase 2B ranking |
+| **Duplicates** | **Phase 2E:** unified to `CanonicalSavedSearch`; source `SavedSearch` remains bookmark domain |
+| **Tests** | `discovery/discovery.test.ts`, `search/search.test.ts`, `security/search.test.ts` |
+| **Security** | Required `userId`; `assertCanonicalSavedSearchOwned` |
+| **Performance** | Bounded ranking candidates; DB-level filter builders |
+| **UX** | `/searches` canonical management; `/discover/saved` redirects |
+| **Cleanup** | Legacy `OpportunitySavedSearch` / `SavedOpportunityFilter` migrated on list |
 
 ---
 
