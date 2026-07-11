@@ -29,6 +29,10 @@ import {
 import { getActiveProfileForMatching } from "./profile";
 import { calculateProfileMatch, opportunityToMatchingInput } from "@/lib/matching";
 import { enrichWithIntelligence } from "./intelligence";
+import { requireProfileScope, whereProfileOwned } from "@/lib/auth/profile-scope";
+import { assertSavedSearchOwned, assertOpportunityOwned } from "@/lib/auth/ownership";
+import { auditSensitiveMutation } from "@/lib/auth/audit";
+import { resolveUserId } from "@/lib/auth/scoping";
 
 const CACHE_TTL_MS = 60_000;
 const searchCache = new Map<string, { data: unknown; expires: number }>();
@@ -44,12 +48,6 @@ function getCached<T>(key: string): T | null {
 
 function setCache(key: string, data: unknown) {
   searchCache.set(key, { data, expires: Date.now() + CACHE_TTL_MS });
-}
-
-async function getProfileId(profileId?: string | null): Promise<string | null> {
-  if (profileId) return profileId;
-  const profile = await getActiveProfileForMatching();
-  return profile?.id ?? null;
 }
 
 function toFilterable(
@@ -80,8 +78,9 @@ function toFilterable(
   };
 }
 
-async function fetchAllOpportunities() {
+async function fetchAllOpportunities(userId: string) {
   return prisma.opportunity.findMany({
+    where: { userId },
     include: {
       score: true,
       source: true,
@@ -113,9 +112,9 @@ export async function discoverySearch(
   const cached = getCached<DiscoverySearchResult>(cacheKey);
   if (cached) return cached;
 
-  const pid = await getProfileId(profileId);
-  const profile = await getActiveProfileForMatching();
-  const allOpps = await fetchAllOpportunities();
+  const { userId, profileId: pid } = await requireProfileScope(profileId);
+  const profile = await getActiveProfileForMatching(userId);
+  const allOpps = await fetchAllOpportunities(userId);
 
   let filterable = allOpps.map((opp) => {
     const match = profile
@@ -249,7 +248,7 @@ export async function discoverySearch(
 }
 
 async function recordSearchHistory(
-  profileId: string | null,
+  profileId: string,
   query: string,
   filters: DiscoverySearchFilters,
   resultCount: number,
@@ -311,7 +310,7 @@ export async function recordResultInteraction(
   action: "VIEWED" | "SAVED" | "IGNORED" | "APPLIED",
   query?: string
 ) {
-  const pid = await getProfileId();
+  const { profileId: pid } = await requireProfileScope();
   await recordSearchHistory(pid, query ?? "", {}, 0, action, opportunityId);
 
   if (action === "VIEWED") {
@@ -329,22 +328,22 @@ export async function recordResultInteraction(
 }
 
 export async function getDiscoveryDashboard(profileId?: string | null) {
-  const pid = await getProfileId(profileId);
-  const profile = await getActiveProfileForMatching();
+  const { userId, profileId: pid } = await requireProfileScope(profileId);
+  const profile = await getActiveProfileForMatching(userId);
 
   const [analytics, history, savedSearches, allOpps] = await Promise.all([
     prisma.searchAnalytics.findUnique({ where: { id: "global" } }),
     prisma.searchHistory.findMany({
-      where: pid ? { profileId: pid } : {},
+      where: whereProfileOwned(pid),
       orderBy: { createdAt: "desc" },
       take: 50,
     }),
     prisma.opportunitySavedSearch.findMany({
-      where: pid ? { profileId: pid, isActive: true } : { isActive: true },
+      where: { ...whereProfileOwned(pid), isActive: true },
       orderBy: { updatedAt: "desc" },
       take: 10,
     }),
-    fetchAllOpportunities(),
+    fetchAllOpportunities(userId),
   ]);
 
   const filterable = allOpps.map((opp) => {
@@ -427,10 +426,10 @@ export async function saveOpportunitySearch(data: {
   refreshSchedule?: string;
   profileId?: string;
 }) {
-  const pid = await getProfileId(data.profileId);
+  const { profileId } = await requireProfileScope(data.profileId);
   return prisma.opportunitySavedSearch.create({
     data: {
-      profileId: pid,
+      profileId,
       name: data.name,
       query: data.query ?? "",
       filters: JSON.stringify(data.filters ?? {}),
@@ -443,33 +442,61 @@ export async function saveOpportunitySearch(data: {
 }
 
 export async function getSavedOpportunitySearches(profileId?: string | null) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   return prisma.opportunitySavedSearch.findMany({
-    where: pid ? { profileId: pid } : {},
+    where: whereProfileOwned(pid),
     orderBy: { updatedAt: "desc" },
   });
 }
 
 export async function deleteSavedOpportunitySearch(id: string) {
-  return prisma.opportunitySavedSearch.delete({ where: { id } });
+  const { userId } = await requireProfileScope();
+  await assertSavedSearchOwned(userId, id);
+  const result = await prisma.opportunitySavedSearch.delete({ where: { id } });
+  await auditSensitiveMutation(
+    userId,
+    "delete",
+    "discovery.saved_search.delete",
+    "OpportunitySavedSearch",
+    id,
+  );
+  return result;
 }
 
 export async function getSearchHistory(profileId?: string | null, limit = 100) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   return prisma.searchHistory.findMany({
-    where: pid ? { profileId: pid } : {},
+    where: whereProfileOwned(pid),
     orderBy: { createdAt: "desc" },
     take: limit,
   });
 }
 
 export async function deleteSearchHistory(profileId?: string | null) {
-  const pid = await getProfileId(profileId);
-  return prisma.searchHistory.deleteMany({ where: pid ? { profileId: pid } : {} });
+  const { userId, profileId: pid } = await requireProfileScope(profileId);
+  const result = await prisma.searchHistory.deleteMany({ where: whereProfileOwned(pid) });
+  await auditSensitiveMutation(
+    userId,
+    "delete",
+    "discovery.search_history.delete",
+    "SearchHistory",
+    pid,
+    { count: result.count },
+  );
+  return result;
 }
 
 export async function exportSearchHistory(profileId?: string | null) {
-  const entries = await getSearchHistory(profileId, 1000);
+  const { userId, profileId: pid } = await requireProfileScope(profileId);
+  const entries = await getSearchHistory(pid, 1000);
+  await auditSensitiveMutation(
+    userId,
+    "export",
+    "discovery.search_history.export",
+    "SearchHistory",
+    pid,
+    { count: entries.length },
+  );
   return formatHistoryForExport(
     entries.map((e) => ({
       id: e.id,
@@ -515,8 +542,12 @@ export async function getSearchAnalyticsSummary() {
 }
 
 export async function compareDiscoveryOpportunities(ids: string[]) {
+  const userId = await resolveUserId();
+  for (const id of ids) {
+    await assertOpportunityOwned(userId, id);
+  }
   const opps = await prisma.opportunity.findMany({
-    where: { id: { in: ids } },
+    where: { id: { in: ids }, userId },
     include: {
       score: true,
       source: true,
@@ -578,7 +609,7 @@ export async function seedDiscoveryData() {
   const count = await prisma.opportunitySavedSearch.count();
   if (count > 0) return;
 
-  const pid = await getProfileId();
+  const { profileId: pid } = await requireProfileScope();
   await prisma.opportunitySavedSearch.createMany({
     data: [
       {

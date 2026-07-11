@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import { assertOpportunityOwned } from "@/lib/auth/ownership";
+import { resolveUserId } from "@/lib/auth/scoping";
 import type {
   VerificationBadgeStatus,
   VerificationFeedbackType,
@@ -170,9 +172,10 @@ function secondarySourceValues(
   return fields;
 }
 
-export async function verifyOpportunity(opportunityId: string) {
+export async function verifyOpportunity(opportunityId: string, userId: string) {
+  await assertOpportunityOwned(userId, opportunityId);
   const opp = await prisma.opportunity.findUniqueOrThrow({
-    where: { id: opportunityId },
+    where: { id: opportunityId, userId },
     include: { source: true, savedLoot: true },
   });
 
@@ -406,7 +409,9 @@ export async function verifyOpportunity(opportunityId: string) {
   return verification;
 }
 
-export async function getOrVerifyOpportunity(opportunityId: string) {
+export async function getOrVerifyOpportunity(opportunityId: string, userId?: string) {
+  const uid = userId ?? (await resolveUserId());
+  await assertOpportunityOwned(uid, opportunityId);
   const existing = await prisma.opportunityVerification.findUnique({
     where: { opportunityId },
   });
@@ -414,11 +419,12 @@ export async function getOrVerifyOpportunity(opportunityId: string) {
     const age = Date.now() - existing.lastVerifiedAt.getTime();
     if (age < 60 * 60 * 1000) return existing;
   }
-  return verifyOpportunity(opportunityId);
+  return verifyOpportunity(opportunityId, uid);
 }
 
-export async function getEvidencePanel(opportunityId: string): Promise<EvidencePanelData> {
-  await getOrVerifyOpportunity(opportunityId);
+export async function getEvidencePanel(opportunityId: string, userId?: string): Promise<EvidencePanelData> {
+  const uid = userId ?? (await resolveUserId());
+  await getOrVerifyOpportunity(opportunityId, uid);
 
   const [opp, verification, evidence, conflicts, attachments, diffs, events] = await Promise.all([
     prisma.opportunity.findUniqueOrThrow({
@@ -593,14 +599,17 @@ export async function submitVerificationFeedback(data: {
 }
 
 export async function getPendingFeedback() {
+  const userId = await resolveUserId();
   return prisma.verificationFeedback.findMany({
-    where: { status: { in: ["PENDING", "UNDER_REVIEW"] } },
+    where: { status: { in: ["PENDING", "UNDER_REVIEW"] }, opportunity: { userId } },
     include: { opportunity: { select: { id: true, title: true } } },
     orderBy: { createdAt: "desc" },
   });
 }
 
 export async function getVerificationDashboard(): Promise<VerificationDashboard> {
+  const userId = await resolveUserId();
+  const oppScope = { opportunity: { userId } };
   const [
     totalVerified,
     pendingVerification,
@@ -612,23 +621,26 @@ export async function getVerificationDashboard(): Promise<VerificationDashboard>
     openConflicts,
   ] = await Promise.all([
     prisma.opportunityVerification.count({
-      where: { badgeStatus: { notIn: ["VERIFICATION_PENDING", "UNABLE_TO_VERIFY"] } },
+      where: { badgeStatus: { notIn: ["VERIFICATION_PENDING", "UNABLE_TO_VERIFY"] }, ...oppScope },
     }),
     prisma.opportunityVerification.count({
-      where: { badgeStatus: "VERIFICATION_PENDING" },
+      where: { badgeStatus: "VERIFICATION_PENDING", ...oppScope },
     }),
-    prisma.conflictRecord.count({ where: { isResolved: false } }),
-    prisma.freshnessSnapshot.count({ where: { isStale: true } }),
-    prisma.verificationFeedback.count({ where: { status: "PENDING" } }),
-    prisma.opportunityVerification.aggregate({ _avg: { confidenceScore: true } }),
+    prisma.conflictRecord.count({ where: { isResolved: false, ...oppScope } }),
+    prisma.freshnessSnapshot.count({ where: { isStale: true, ...oppScope } }),
+    prisma.verificationFeedback.count({ where: { status: "PENDING", ...oppScope } }),
+    prisma.opportunityVerification.aggregate({
+      where: oppScope,
+      _avg: { confidenceScore: true },
+    }),
     prisma.opportunityVerification.findMany({
-      where: { lastVerifiedAt: { not: null } },
+      where: { lastVerifiedAt: { not: null }, ...oppScope },
       include: { opportunity: { select: { title: true } } },
       orderBy: { lastVerifiedAt: "desc" },
       take: 8,
     }),
     prisma.conflictRecord.findMany({
-      where: { isResolved: false },
+      where: { isResolved: false, ...oppScope },
       include: { opportunity: { select: { title: true } } },
       orderBy: { detectedAt: "desc" },
       take: 10,
@@ -674,7 +686,7 @@ export async function seedVeeData() {
   });
 
   for (const opp of opps) {
-    await verifyOpportunity(opp.id);
+    await verifyOpportunity(opp.id, opp.userId);
 
     const syntheticConflicts = detectAllConflicts(secondarySourceValues(opp, true));
     for (const conflict of syntheticConflicts) {

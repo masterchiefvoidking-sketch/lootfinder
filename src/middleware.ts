@@ -1,10 +1,10 @@
-import { auth } from "@/auth";
+import NextAuth from "next-auth";
+import { authConfig } from "@/auth.config";
 import { NextResponse } from "next/server";
 
-const PUBLIC_PATHS = [
-  "/sign-in",
-  "/api/auth",
-];
+const { auth } = NextAuth(authConfig);
+
+const PUBLIC_PATHS = ["/sign-in", "/api/auth"];
 
 function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

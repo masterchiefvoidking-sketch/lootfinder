@@ -25,19 +25,15 @@ import {
   DEFAULT_REUSABLE_ANSWERS,
   type VaultDocumentRecord,
 } from "@/lib/vault";
-import { getActiveProfile } from "./profile";
 import { resolveUserId } from "@/lib/auth/scoping";
+import {
+  requireProfileScope,
+  whereProfileOwned,
+  resolveOwnedProfileIdFromSession,
+} from "@/lib/auth/profile-scope";
+import { assertVaultDocumentOwned, assertVaultApplicationOwned } from "@/lib/auth/ownership";
+import { auditSensitiveMutation } from "@/lib/auth/audit";
 import { parseJsonArray } from "@/lib/utils";
-
-async function getProfileId(profileId?: string | null): Promise<string | null> {
-  const userId = await resolveUserId();
-  if (profileId) {
-    const profile = await prisma.userProfile.findFirst({ where: { id: profileId, userId } });
-    return profile?.id ?? null;
-  }
-  const profile = await getActiveProfile(userId);
-  return profile?.id ?? null;
-}
 
 export async function uploadDocument(data: {
   title: string;
@@ -50,7 +46,7 @@ export async function uploadDocument(data: {
   projectId?: string;
   profileId?: string;
 }) {
-  const profileId = await getProfileId(data.profileId);
+  const { profileId } = await requireProfileScope(data.profileId);
   const sensitivity = inferSensitivity(data.docType);
 
   const doc = await prisma.vaultDocument.create({
@@ -94,7 +90,11 @@ export async function uploadDocument(data: {
 }
 
 export async function addDocumentVersion(documentId: string, filePath: string, changeNotes?: string) {
-  const doc = await prisma.vaultDocument.findUnique({ where: { id: documentId } });
+  const userId = await resolveUserId();
+  await assertVaultDocumentOwned(userId, documentId);
+  const doc = await prisma.vaultDocument.findFirst({
+    where: { id: documentId, profile: { userId } },
+  });
   if (!doc) return null;
 
   const newVersion = doc.currentVersion + 1;
@@ -109,9 +109,9 @@ export async function addDocumentVersion(documentId: string, filePath: string, c
 }
 
 export async function getVaultDocuments(profileId?: string) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   return prisma.vaultDocument.findMany({
-    where: pid ? { profileId: pid } : {},
+    where: whereProfileOwned(pid),
     include: { versions: { orderBy: { version: "desc" }, take: 3 }, documentTags: true },
     orderBy: { updatedAt: "desc" },
   });
@@ -137,7 +137,7 @@ export async function createVaultApplication(data: {
   submissionInstructions?: string;
   profileId?: string;
 }) {
-  const profileId = await getProfileId(data.profileId);
+  const { profileId } = await requireProfileScope(data.profileId);
 
   let category: string | undefined;
   if (data.opportunityId) {
@@ -200,9 +200,11 @@ export async function createVaultApplication(data: {
   return app;
 }
 
-export async function getApplicationDetail(applicationId: string) {
-  const app = await prisma.vaultApplication.findUnique({
-    where: { id: applicationId },
+export async function getApplicationDetail(applicationId: string, userId: string) {
+  const owned = await assertVaultApplicationOwned(userId, applicationId);
+  if (!owned?.profileId) return null;
+  const app = await prisma.vaultApplication.findFirst({
+    where: { id: applicationId, ...whereProfileOwned(owned.profileId) },
     include: {
       opportunity: true,
       fields: { orderBy: { sortOrder: "asc" } },
@@ -255,23 +257,42 @@ export async function getApplicationDetail(applicationId: string) {
   return { app, docSuggestions, review, canSubmit: canSubmit(review, app.userApproved) };
 }
 
-export async function attachDocumentToApplication(applicationDocId: string, documentId: string) {
+export async function attachDocumentToApplication(
+  applicationDocId: string,
+  documentId: string,
+  userId: string,
+) {
+  const appDoc = await prisma.applicationDocument.findUnique({
+    where: { id: applicationDocId },
+    select: { applicationId: true },
+  });
+  if (!appDoc) return null;
+  await assertVaultApplicationOwned(userId, appDoc.applicationId);
+
   return prisma.applicationDocument.update({
     where: { id: applicationDocId },
     data: { documentId, isAttached: true },
   });
 }
 
-export async function updateApplicationField(fieldId: string, value: string) {
+export async function updateApplicationField(fieldId: string, value: string, userId: string) {
+  const field = await prisma.applicationField.findUnique({
+    where: { id: fieldId },
+    select: { applicationId: true },
+  });
+  if (!field) return null;
+  await assertVaultApplicationOwned(userId, field.applicationId);
+
   return prisma.applicationField.update({
     where: { id: fieldId },
     data: { value, isComplete: value.trim().length > 0 },
   });
 }
 
-export async function applyReusableAnswers(applicationId: string) {
-  const app = await prisma.vaultApplication.findUnique({
-    where: { id: applicationId },
+export async function applyReusableAnswers(applicationId: string, userId: string) {
+  await assertVaultApplicationOwned(userId, applicationId);
+  const app = await prisma.vaultApplication.findFirst({
+    where: { id: applicationId, profile: { userId } },
     include: { fields: true },
   });
   if (!app) return null;
@@ -305,8 +326,9 @@ export async function applyReusableAnswers(applicationId: string) {
   return updated;
 }
 
-export async function setUserApproval(applicationId: string, approved: boolean) {
-  const detail = await getApplicationDetail(applicationId);
+export async function setUserApproval(applicationId: string, approved: boolean, userId: string) {
+  await assertVaultApplicationOwned(userId, applicationId);
+  const detail = await getApplicationDetail(applicationId, userId);
   if (!detail) return null;
 
   const status = deriveApplicationStatus({
@@ -355,9 +377,11 @@ export async function createExportBundleForApplication(
   applicationId: string,
   format: ExportBundleFormat,
   includeSensitive: boolean,
-  userConfirmed: boolean
+  userConfirmed: boolean,
+  userId: string,
 ) {
-  const detail = await getApplicationDetail(applicationId);
+  await assertVaultApplicationOwned(userId, applicationId);
+  const detail = await getApplicationDetail(applicationId, userId);
   if (!detail) return { error: "Application not found" };
 
   const attachedDocs = detail.app.documents
@@ -395,20 +419,30 @@ export async function createExportBundleForApplication(
   });
 
   const content = format === "CSV_METADATA" ? bundleToCSV(bundle) : bundleToChecklistText(bundle);
+
+  await auditSensitiveMutation(
+    userId,
+    "export",
+    "vault.export_bundle",
+    "ExportBundle",
+    record.id,
+    { format },
+  );
+
   return { bundle, record, content };
 }
 
 export async function getVaultDashboard(profileId?: string) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   const [documents, applications, alerts, answers] = await Promise.all([
-    getVaultDocuments(pid ?? undefined),
+    getVaultDocuments(pid),
     prisma.vaultApplication.findMany({
-      where: pid ? { profileId: pid } : {},
+      where: whereProfileOwned(pid),
       include: { opportunity: true },
       orderBy: { updatedAt: "desc" },
     }),
-    getExpirationAlerts(pid ?? undefined),
-    prisma.reusableAnswer.findMany({ where: pid ? { profileId: pid, isActive: true } : { isActive: true } }),
+    getExpirationAlerts(pid),
+    prisma.reusableAnswer.findMany({ where: { ...whereProfileOwned(pid), isActive: true } }),
   ]);
 
   return {
@@ -423,8 +457,8 @@ export async function getVaultDashboard(profileId?: string) {
 }
 
 export async function seedReusableAnswersIfEmpty(profileId?: string) {
-  const pid = await getProfileId(profileId);
-  const count = await prisma.reusableAnswer.count({ where: pid ? { profileId: pid } : {} });
+  const pid = await resolveOwnedProfileIdFromSession(profileId);
+  const count = await prisma.reusableAnswer.count({ where: whereProfileOwned(pid) });
   if (count > 0) return;
 
   for (const a of DEFAULT_REUSABLE_ANSWERS) {

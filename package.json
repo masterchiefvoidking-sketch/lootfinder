@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:integration": "vitest run src/lib/security/security.test.ts",
+    "test:integration": "vitest run src/lib/security/",
+    "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
     "db:migrate": "prisma migrate dev",
     "db:seed": "node -r tsconfig-paths/register --import tsx prisma/seed.ts",
@@ -43,6 +44,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.51.1",
     "@tailwindcss/postcss": "^4",
     "@testing-library/react": "^16.3.2",
     "@types/bcryptjs": "^2.4.6",

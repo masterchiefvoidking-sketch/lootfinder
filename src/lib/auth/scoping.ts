@@ -1,5 +1,5 @@
 import { requireUser } from "./session";
-import { AuthError } from "./types";
+import { AuthorizationError } from "./authorization";
 
 /** Resolve the active user ID for data scoping. Never accepts arbitrary passed IDs without ownership checks. */
 export async function resolveUserId(): Promise<string> {
@@ -12,5 +12,5 @@ export function scopeByUser<T extends { userId?: string }>(userId: string): { us
 }
 
 export function forbidden(): never {
-  throw new AuthError("Forbidden", 403);
+  throw new AuthorizationError("ACTION_NOT_ALLOWED");
 }

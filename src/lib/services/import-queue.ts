@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { forbidden } from "@/lib/auth/scoping";
+import { auditSensitiveMutation } from "@/lib/auth/audit";
 import { normalizeTitle, normalizeUrl, findDuplicate, type DedupCandidate } from "@/lib/sources/dedup";
 import { processOpportunity } from "@/lib/services/opportunity";
 import type {
@@ -229,6 +230,15 @@ export async function approveImportDraft(draftId: string, userId: string) {
       approvedOpportunityId: opportunity.id,
     },
   });
+
+  await auditSensitiveMutation(
+    userId,
+    "approval",
+    "import_draft.approve",
+    "ImportDraft",
+    draftId,
+    { opportunityId: opportunity.id },
+  );
 
   return { opportunityId: opportunity.id };
 }

@@ -36,18 +36,8 @@ import {
   type BudgetSummary,
 } from "@/lib/planner";
 import { createProject, linkOpportunityToProject, getProjectDetail } from "./funding";
-import { getActiveProfile } from "./profile";
-import { resolveUserId } from "@/lib/auth/scoping";
-
-async function getProfileId(profileId?: string | null): Promise<string | null> {
-  const userId = await resolveUserId();
-  if (profileId) {
-    const profile = await prisma.userProfile.findFirst({ where: { id: profileId, userId } });
-    return profile?.id ?? null;
-  }
-  const profile = await getActiveProfile(userId);
-  return profile?.id ?? null;
-}
+import { requireProfileScope, whereProfileOwned } from "@/lib/auth/profile-scope";
+import { assertProjectOwned, assertProjectTaskOwned } from "@/lib/auth/ownership";
 
 async function logActivity(
   projectId: string,
@@ -156,9 +146,9 @@ export async function createPlannerProject(data: {
 }
 
 export async function getPlannerProjects(profileId?: string | null) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   const projects = await prisma.project.findMany({
-    where: pid ? { profileId: pid } : {},
+    where: whereProfileOwned(pid),
     include: {
       budgets: { orderBy: { version: "desc" }, take: 1 },
       tasks: true,
@@ -368,6 +358,9 @@ export async function createProjectTask(
     projectDocumentId?: string;
   }
 ) {
+  const { userId } = await requireProfileScope();
+  await assertProjectOwned(userId, projectId);
+
   const count = await prisma.projectTask.count({ where: { projectId } });
   const task = await prisma.projectTask.create({
     data: { projectId, ...data, sortOrder: count },
@@ -380,11 +373,14 @@ export async function updateProjectTask(
   taskId: string,
   data: { status?: ProjectTaskStatus; title?: string; description?: string; dueDate?: Date; priority?: ProjectTaskPriority }
 ) {
-  const task = await prisma.projectTask.update({ where: { id: taskId }, data });
+  const { userId } = await requireProfileScope();
+  await assertProjectTaskOwned(userId, taskId);
+
+  const updated = await prisma.projectTask.update({ where: { id: taskId }, data });
   if (data.status === "COMPLETED") {
-    await logActivity(task.projectId, "TASK_COMPLETED", `Task completed: ${task.title}`);
+    await logActivity(updated.projectId, "TASK_COMPLETED", `Task completed: ${updated.title}`);
   }
-  return task;
+  return updated;
 }
 
 export async function addProjectRisk(
@@ -481,11 +477,11 @@ export async function generatePlannerReport(projectId: string, reportType: Proje
 }
 
 export async function getPlannerDashboard(profileId?: string | null) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   const [projects, totalTasks, totalOpportunities] = await Promise.all([
-    getPlannerProjects(pid ?? undefined),
-    prisma.projectTask.count({ where: pid ? { project: { profileId: pid } } : {} }),
-    prisma.projectOpportunity.count({ where: pid ? { project: { profileId: pid } } : {} }),
+    getPlannerProjects(pid),
+    prisma.projectTask.count({ where: { project: whereProfileOwned(pid) } }),
+    prisma.projectOpportunity.count({ where: { project: whereProfileOwned(pid) } }),
   ]);
 
   const activeProjects = projects.filter((p) => ["PLANNING", "ACTIVE"].includes(p.status));

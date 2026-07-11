@@ -180,9 +180,26 @@ docs/security/     — Phase 1 auth, authorization, ownership, action audit
 
 ## Security (Phase 1)
 
-See `docs/security/PHASE_1_SECURITY_REPORT.md` for the full remediation report.
+See `docs/security/PHASE_1_SECURITY_REPORT.md` and `docs/security/PHASE_1_5_SECURITY_REPORT.md`.
 
-Known limitations: JWT sessions without revocation, metadata-only vault, connector secrets blocked in production until proper encryption, no account registration UI.
+### Auth setup
+
+```bash
+cp .env.example .env   # set AUTH_SECRET
+npx prisma migrate dev
+npm run db:seed
+```
+
+Sign in: `dev@lootfinder.local` / `devpassword`
+
+### Security tests
+
+```bash
+npm run test:integration   # cross-user isolation + audit
+npm run test:e2e           # browser anonymous/cross-user routes
+```
+
+Known limitations: JWT sessions without revocation, metadata-only vault, `IntelligenceGoal` not yet per-user at DB level, connector secrets blocked in production until proper encryption.
 
 ## Postgres Migration
 

@@ -7,7 +7,8 @@ import type {
 } from "@/generated/prisma/client";
 import { getCommandCenterStats, estimateTimeMinutes } from "./command-center";
 import { resolveUserId } from "@/lib/auth/scoping";
-import { getActiveProfile, getActiveProfileForMatching } from "./profile";
+import { requireProfileScope, whereProfileOwned } from "@/lib/auth/profile-scope";
+import { getActiveProfileForMatching } from "./profile";
 import { getDueDashboardReminders } from "./reminders";
 import { getWealthDashboard, getWealthGoals } from "./wealth";
 import { getAutomationDashboard, getNotifications, getPendingApprovals } from "./automation";
@@ -44,13 +45,6 @@ import {
   type BriefItem,
 } from "@/lib/ecc";
 
-async function getProfileId(profileId?: string | null): Promise<string | null> {
-  if (profileId) return profileId;
-  const userId = await resolveUserId();
-  const profile = await getActiveProfile(userId);
-  return profile?.id ?? null;
-}
-
 function daysUntil(date: Date | null | undefined): number | null {
   if (!date) return null;
   return Math.ceil((date.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
@@ -75,9 +69,9 @@ function widgetConfigFromDb(
 }
 
 export async function ensureExecutiveDashboard(profileId?: string | null) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   let dashboard = await prisma.executiveDashboard.findFirst({
-    where: pid ? { profileId: pid, isDefault: true } : { isDefault: true, profileId: null },
+    where: { ...whereProfileOwned(pid), isDefault: true },
     include: { widgets: { orderBy: { sortOrder: "asc" } } },
   });
 
@@ -179,15 +173,20 @@ export async function saveWidgetLayout(
 }
 
 export async function computePriorityScores(limit = 50): Promise<PriorityResult[]> {
-  const profile = await getActiveProfileForMatching();
+  const userId = await resolveUserId();
+  const profile = await getActiveProfileForMatching(userId);
   const linkedOppIds = new Set(
-    (await prisma.projectOpportunity.findMany({ select: { opportunityId: true } })).map(
-      (l) => l.opportunityId,
-    ),
+    (
+      await prisma.projectOpportunity.findMany({
+        where: { project: { userId } },
+        select: { opportunityId: true },
+      })
+    ).map((l) => l.opportunityId),
   );
 
   const outcomes = await prisma.opportunityOutcome.groupBy({
     by: ["outcome"],
+    where: { opportunity: { userId } },
     _count: true,
   });
   const won = outcomes.find((o) => o.outcome === "APPROVED")?._count ?? 0;
@@ -195,6 +194,7 @@ export async function computePriorityScores(limit = 50): Promise<PriorityResult[
   const historicalSuccess = total > 0 ? Math.round((won / total) * 100) : 50;
 
   const opportunities = await prisma.opportunity.findMany({
+    where: { userId },
     include: { score: true, savedLoot: true, source: true },
     take: limit * 2,
     orderBy: { updatedAt: "desc" },
@@ -232,7 +232,7 @@ export async function computePriorityScores(limit = 50): Promise<PriorityResult[
 }
 
 export async function buildDailyBriefing(profileId?: string | null): Promise<DailyBrief> {
-  const pid = await getProfileId(profileId);
+  const { userId, profileId: pid } = await requireProfileScope(profileId);
   const weekEnd = new Date();
   weekEnd.setDate(weekEnd.getDate() + 7);
   const todayStart = new Date();
@@ -250,44 +250,47 @@ export async function buildDailyBriefing(profileId?: string | null): Promise<Dai
     priorities,
   ] = await Promise.all([
     prisma.opportunity.findMany({
-      where: { createdAt: { gte: todayStart } },
+      where: { userId, createdAt: { gte: todayStart } },
       take: 10,
       orderBy: { estimatedValue: "desc" },
     }),
     prisma.opportunity.findMany({
-      where: { deadline: { gte: new Date(), lte: weekEnd } },
+      where: { userId, deadline: { gte: new Date(), lte: weekEnd } },
       take: 10,
       orderBy: { deadline: "asc" },
     }),
     prisma.savedLoot.findMany({
-      where: { status: { in: ["APPLYING", "WAITING", "RESEARCHING"] } },
+      where: { userId, status: { in: ["APPLYING", "WAITING", "RESEARCHING"] } },
       include: { opportunity: true },
       take: 10,
     }),
     prisma.priceAlert.findMany({
-      where: { isRead: false },
+      where: { profileId: pid, isRead: false },
       include: { listing: true },
       take: 5,
     }),
     prisma.project.findMany({
-      where: pid ? { profileId: pid } : {},
+      where: whereProfileOwned(pid),
       orderBy: { updatedAt: "desc" },
       take: 5,
     }),
     prisma.projectMilestone.findMany({
-      where: { targetDate: { gte: todayStart, lte: weekEnd } },
+      where: {
+        targetDate: { gte: todayStart, lte: weekEnd },
+        project: whereProfileOwned(pid),
+      },
       include: { project: true },
       take: 5,
     }),
     prisma.vaultDocument.findMany({
       where: {
         expirationDate: { gte: new Date(), lte: weekEnd },
-        ...(pid ? { profileId: pid } : {}),
+        ...whereProfileOwned(pid),
       },
       take: 5,
     }),
     prisma.automationEvent.findMany({
-      where: { createdAt: { gte: todayStart }, blocked: true },
+      where: { createdAt: { gte: todayStart }, blocked: true, opportunity: { userId } },
       take: 5,
       orderBy: { createdAt: "desc" },
     }),
@@ -403,7 +406,7 @@ export async function buildDailyBriefing(profileId?: string | null): Promise<Dai
 }
 
 export async function buildWeeklyReport(profileId?: string | null): Promise<WeeklyReport> {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   const weekAgo = new Date();
   weekAgo.setDate(weekAgo.getDate() - 7);
 
@@ -432,15 +435,19 @@ export async function buildWeeklyReport(profileId?: string | null): Promise<Week
       where: { status: "LOST", updatedAt: { gte: weekAgo } },
     }),
     prisma.savingsRecord.aggregate({
-      where: { createdAt: { gte: weekAgo }, ...(pid ? { profileId: pid } : {}) },
+      where: { createdAt: { gte: weekAgo }, ...whereProfileOwned(pid) },
       _sum: { amount: true },
     }),
     prisma.incomeRecord.aggregate({
-      where: { createdAt: { gte: weekAgo }, ...(pid ? { profileId: pid } : {}) },
+      where: { createdAt: { gte: weekAgo }, ...whereProfileOwned(pid) },
       _sum: { amount: true },
     }),
     prisma.projectActivity.count({
-      where: { createdAt: { gte: weekAgo }, activityType: "MILESTONE_REACHED" },
+      where: {
+        createdAt: { gte: weekAgo },
+        activityType: "MILESTONE_REACHED",
+        project: whereProfileOwned(pid),
+      },
     }),
     prisma.automationEvent.count({ where: { createdAt: { gte: weekAgo } } }),
     prisma.opportunity.groupBy({
@@ -639,21 +646,21 @@ export async function getExecutiveTimeline(limit = 100): Promise<TimelineEvent[]
 }
 
 export async function getFinancialSnapshot(profileId?: string | null): Promise<FinancialSnapshot> {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   const [wealth, fundingCount, assetCount, grantTotal] = await Promise.all([
-    getWealthDashboard(profileId ?? undefined),
+    getWealthDashboard(pid),
     prisma.vaultApplication.count({
       where: {
         status: { in: ["DRAFT", "NEEDS_DOCUMENTS", "NEEDS_REVIEW", "READY_TO_SUBMIT", "SUBMITTED", "WAITING"] },
-        ...(pid ? { profileId: pid } : {}),
+        ...whereProfileOwned(pid),
       },
     }),
-    prisma.assetRecord.count({ where: pid ? { profileId: pid } : {} }),
+    prisma.assetRecord.count({ where: whereProfileOwned(pid) }),
     prisma.incomeRecord.aggregate({
       where: {
         category: "GRANT",
         status: "CONFIRMED",
-        ...(pid ? { profileId: pid } : {}),
+        ...whereProfileOwned(pid),
       },
       _sum: { amount: true },
     }),
@@ -677,7 +684,7 @@ export async function getFinancialSnapshot(profileId?: string | null): Promise<F
 }
 
 export async function getRiskCenter(profileId?: string | null): Promise<RiskItem[]> {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   const weekAgo = new Date();
   const risks: RiskItem[] = [];
 
@@ -688,13 +695,13 @@ export async function getRiskCenter(profileId?: string | null): Promise<RiskItem
         take: 10,
       }),
       prisma.vaultDocument.findMany({
-        where: { expirationDate: { lt: new Date() }, ...(pid ? { profileId: pid } : {}) },
+        where: { expirationDate: { lt: new Date() }, ...whereProfileOwned(pid) },
         take: 10,
       }),
       prisma.vaultApplication.findMany({
         where: {
           status: { in: ["DRAFT", "NEEDS_DOCUMENTS", "NEEDS_REVIEW"] },
-          ...(pid ? { profileId: pid } : {}),
+          ...whereProfileOwned(pid),
         },
         include: { opportunity: true },
         take: 10,
@@ -762,7 +769,7 @@ export async function getRiskCenter(profileId?: string | null): Promise<RiskItem
     where: {
       targetCompletionDate: { lt: new Date() },
       status: { in: ["PLANNING", "ACTIVE"] },
-      ...(pid ? { profileId: pid } : {}),
+      ...whereProfileOwned(pid),
     },
     take: 5,
   });
@@ -781,11 +788,10 @@ export async function getRiskCenter(profileId?: string | null): Promise<RiskItem
 }
 
 export async function getDecisionQueue(profileId?: string | null): Promise<DecisionItem[]> {
-  const pid = await getProfileId(profileId);
-  const userId = await resolveUserId();
+  const { userId, profileId: pid } = await requireProfileScope(profileId);
   const [queue, approvals] = await Promise.all([
     prisma.decisionQueue.findMany({
-      where: { profileId: pid ?? undefined, status: "PENDING" },
+      where: { ...whereProfileOwned(pid), status: "PENDING" },
       orderBy: { createdAt: "desc" },
       take: 20,
     }),
@@ -991,12 +997,11 @@ export async function executiveSearch(query: string, limit = 20): Promise<Search
 }
 
 export async function getExecutiveNotifications(profileId?: string | null) {
-  const pid = await getProfileId(profileId);
-  const userId = await resolveUserId();
+  const { profileId: pid, userId } = await requireProfileScope(profileId);
   const [eccNotifs, autoNotifs] = await Promise.all([
     prisma.executiveNotification.findMany({
       where: {
-        profileId: pid ?? undefined,
+        ...whereProfileOwned(pid),
         isDismissed: false,
         OR: [{ snoozedUntil: null }, { snoozedUntil: { lt: new Date() } }],
       },
@@ -1049,7 +1054,7 @@ export async function generateExecutiveReport(
   reportType: ExecutiveReportType,
   profileId?: string | null,
 ) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   const title = REPORT_LABELS[reportType];
   let content: Record<string, unknown> = {};
 
@@ -1066,7 +1071,7 @@ export async function generateExecutiveReport(
     case "PORTFOLIO_SUMMARY": {
       const [financial, goals] = await Promise.all([
         getFinancialSnapshot(pid),
-        getWealthGoals(pid ?? undefined),
+        getWealthGoals(pid),
       ]);
       content = { financial, goals };
       break;

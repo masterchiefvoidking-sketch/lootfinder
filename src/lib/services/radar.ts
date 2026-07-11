@@ -5,8 +5,9 @@ import type {
   DigestMode,
   QuietHoursMode,
 } from "@/generated/prisma/client";
-import { getActiveProfile, getActiveProfileForMatching } from "./profile";
-import { resolveUserId } from "@/lib/auth/scoping";
+import { getActiveProfileForMatching } from "./profile";
+import { requireProfileScope, whereProfileOwned } from "@/lib/auth/profile-scope";
+import { assertWatchlistOwned } from "@/lib/auth/ownership";
 import { calculateProfileMatch, opportunityToMatchingInput } from "@/lib/matching";
 import { estimateTimeMinutes } from "./command-center";
 import {
@@ -31,20 +32,10 @@ import {
   type RadarRuleDef,
 } from "@/lib/radar";
 
-async function getProfileId(profileId?: string | null): Promise<string | null> {
-  const userId = await resolveUserId();
-  if (profileId) {
-    const profile = await prisma.userProfile.findFirst({ where: { id: profileId, userId } });
-    return profile?.id ?? null;
-  }
-  const profile = await getActiveProfile(userId);
-  return profile?.id ?? null;
-}
-
 export async function ensureRadarSettings(profileId?: string | null) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   const existing = await prisma.radarSettings.findFirst({
-    where: pid ? { profileId: pid } : { profileId: null },
+    where: { profileId: pid },
   });
   if (existing) return existing;
   return prisma.radarSettings.create({
@@ -53,9 +44,9 @@ export async function ensureRadarSettings(profileId?: string | null) {
 }
 
 export async function getWatchlists(profileId?: string | null) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   return prisma.radarWatchlist.findMany({
-    where: pid ? { profileId: pid } : {},
+    where: whereProfileOwned(pid),
     include: { _count: { select: { items: true, events: true } } },
     orderBy: { updatedAt: "desc" },
   });
@@ -68,7 +59,7 @@ export async function createWatchlist(data: {
   filters?: Record<string, unknown>;
   profileId?: string | null;
 }) {
-  const pid = await getProfileId(data.profileId);
+  const { profileId: pid } = await requireProfileScope(data.profileId);
   return prisma.radarWatchlist.create({
     data: {
       profileId: pid,
@@ -83,7 +74,9 @@ export async function createWatchlist(data: {
 export async function addWatchItem(
   watchlistId: string,
   data: { opportunityId?: string; sourceId?: string; listingId?: string; title?: string },
+  userId: string,
 ) {
+  await assertWatchlistOwned(userId, watchlistId);
   const item = await prisma.radarWatchItem.create({
     data: {
       watchlistId,
@@ -340,12 +333,16 @@ export async function scanAllWatchlists(profileId?: string | null) {
 
 export async function getWatchtowerDashboard(profileId?: string | null) {
   await seedRadarData();
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   const weekAgo = new Date();
   weekAgo.setDate(weekAgo.getDate() - 7);
 
+  const watchlists = await getWatchlists(pid);
+  const watchlistIds = watchlists.map((w) => w.id);
+  const eventScope =
+    watchlistIds.length > 0 ? { watchlistId: { in: watchlistIds } } : { watchlistId: { in: [] as string[] } };
+
   const [
-    watchlists,
     highPriorityAlerts,
     recentChanges,
     legendary,
@@ -358,15 +355,14 @@ export async function getWatchtowerDashboard(profileId?: string | null) {
     trends,
     missed,
   ] = await Promise.all([
-    getWatchlists(pid),
     prisma.radarEvent.findMany({
-      where: { severity: { in: ["CRITICAL", "IMPORTANT"] }, isSuppressed: false },
+      where: { ...eventScope, severity: { in: ["CRITICAL", "IMPORTANT"] }, isSuppressed: false },
       include: { opportunity: { include: { score: true } }, diffs: true },
       orderBy: { priorityScore: "desc" },
       take: 10,
     }),
     prisma.radarEvent.findMany({
-      where: { createdAt: { gte: weekAgo } },
+      where: { ...eventScope, createdAt: { gte: weekAgo } },
       include: { opportunity: true, diffs: true },
       orderBy: { createdAt: "desc" },
       take: 15,
@@ -378,13 +374,13 @@ export async function getWatchtowerDashboard(profileId?: string | null) {
       orderBy: { estimatedValue: "desc" },
     }),
     prisma.radarEvent.findMany({
-      where: { changeType: "PROGRAM_REOPENED" },
+      where: { ...eventScope, changeType: "PROGRAM_REOPENED" },
       include: { opportunity: true },
       take: 5,
       orderBy: { createdAt: "desc" },
     }),
     prisma.radarEvent.findMany({
-      where: { changeType: "PRICE_REDUCED" },
+      where: { ...eventScope, changeType: "PRICE_REDUCED" },
       include: { opportunity: true },
       take: 5,
       orderBy: { createdAt: "desc" },
@@ -395,7 +391,7 @@ export async function getWatchtowerDashboard(profileId?: string | null) {
       orderBy: { deadline: "asc" },
     }),
     prisma.radarEvent.findMany({
-      where: { changeType: "PROGRAM_CLOSED" },
+      where: { ...eventScope, changeType: "PROGRAM_CLOSED" },
       include: { opportunity: true },
       take: 5,
       orderBy: { createdAt: "desc" },
@@ -405,7 +401,7 @@ export async function getWatchtowerDashboard(profileId?: string | null) {
       take: 5,
     }),
     ensureRadarSettings(pid),
-    prisma.radarTrend.findMany({ orderBy: { recordedAt: "desc" }, take: 5 }),
+    prisma.radarTrend.findMany({ where: whereProfileOwned(pid), orderBy: { recordedAt: "desc" }, take: 5 }),
     getMissedOpportunities(pid),
   ]);
 
@@ -448,6 +444,7 @@ export async function getEventDiff(eventId: string) {
 }
 
 export async function getMissedOpportunities(profileId?: string | null): Promise<MissedOpportunity[]> {
+  const { userId } = await requireProfileScope(profileId);
   const missed: MissedOpportunity[] = [];
   const weekAgo = new Date();
   weekAgo.setDate(weekAgo.getDate() - 14);
@@ -455,7 +452,7 @@ export async function getMissedOpportunities(profileId?: string | null): Promise
   const expired = await prisma.opportunity.findMany({
     where: {
       deadline: { lt: new Date(), gte: weekAgo },
-      savedLoot: { status: { notIn: ["WON", "APPLYING"] } },
+      savedLoot: { userId, status: { notIn: ["WON", "APPLYING"] } },
     },
     include: { savedLoot: true },
     take: 10,
@@ -474,6 +471,7 @@ export async function getMissedOpportunities(profileId?: string | null): Promise
 
   const ignored = await prisma.opportunity.findMany({
     where: {
+      userId,
       score: { totalScore: { gte: 80 } },
       savedLoot: null,
       updatedAt: { gte: weekAgo },
@@ -497,12 +495,14 @@ export async function getMissedOpportunities(profileId?: string | null): Promise
 }
 
 export async function generateRadarDigest(profileId?: string | null, mode?: DigestMode) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   const settings = await ensureRadarSettings(pid);
   const digestMode = mode ?? settings.digestMode;
+  const watchlists = await getWatchlists(pid);
+  const watchlistIds = watchlists.map((w) => w.id);
 
   const lastDigest = await prisma.radarDigest.findFirst({
-    where: { profileId: pid ?? undefined, digestMode },
+    where: { profileId: pid, digestMode },
     orderBy: { createdAt: "desc" },
   });
 
@@ -512,6 +512,9 @@ export async function generateRadarDigest(profileId?: string | null, mode?: Dige
 
   const events = await prisma.radarEvent.findMany({
     where: {
+      ...(watchlistIds.length > 0
+        ? { watchlistId: { in: watchlistIds } }
+        : { watchlistId: { in: [] as string[] } }),
       isSuppressed: false,
       createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
     },
@@ -561,7 +564,7 @@ export async function updateRadarSettings(
   }>,
   profileId?: string | null,
 ) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   const settings = await ensureRadarSettings(pid);
   return prisma.radarSettings.update({
     where: { id: settings.id },
@@ -576,7 +579,7 @@ export async function createRadarRule(data: {
   watchlistId?: string;
   profileId?: string | null;
 }) {
-  const pid = await getProfileId(data.profileId);
+  const { profileId: pid } = await requireProfileScope(data.profileId);
   return prisma.radarRule.create({
     data: {
       profileId: pid,
@@ -589,9 +592,9 @@ export async function createRadarRule(data: {
 }
 
 export async function getRadarRules(profileId?: string | null) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   return prisma.radarRule.findMany({
-    where: pid ? { profileId: pid } : {},
+    where: whereProfileOwned(pid),
     orderBy: { priority: "desc" },
   });
 }
@@ -604,7 +607,7 @@ export async function markRadarEventRead(eventId: string) {
 }
 
 export async function computeTrends(profileId?: string | null) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   const opportunities = await prisma.opportunity.findMany({
     select: { estimatedValue: true, category: true, createdAt: true },
     orderBy: { createdAt: "asc" },
@@ -664,6 +667,8 @@ export async function seedRadarData() {
   const watchlistCount = await prisma.radarWatchlist.count();
   if (watchlistCount > 0) return;
 
+  const { userId } = await requireProfileScope();
+
   for (const wl of DEFAULT_WATCHLISTS) {
     const watchlist = await createWatchlist({
       name: wl.name,
@@ -678,7 +683,7 @@ export async function seedRadarData() {
     });
 
     for (const opp of opps) {
-      await addWatchItem(watchlist.id, { opportunityId: opp.id, title: opp.title });
+      await addWatchItem(watchlist.id, { opportunityId: opp.id, title: opp.title }, userId);
       await captureSnapshot(opp.id);
     }
   }

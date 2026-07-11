@@ -25,19 +25,10 @@ import {
   type GapAnalysis,
   type FundingStackResult,
 } from "@/lib/funding";
-import { getActiveProfile } from "./profile";
-import { resolveUserId } from "@/lib/auth/scoping";
+import { requireProfileScope, whereProfileOwned } from "@/lib/auth/profile-scope";
+import { assertProjectOwned } from "@/lib/auth/ownership";
+import { auditSensitiveMutation } from "@/lib/auth/audit";
 import { parseJsonArray } from "@/lib/utils";
-
-async function getProfileId(profileId?: string | null): Promise<string | null> {
-  const userId = await resolveUserId();
-  if (profileId) {
-    const profile = await prisma.userProfile.findFirst({ where: { id: profileId, userId } });
-    return profile?.id ?? null;
-  }
-  const profile = await getActiveProfile(userId);
-  return profile?.id ?? null;
-}
 
 export async function createProject(data: {
   name: string;
@@ -53,8 +44,7 @@ export async function createProject(data: {
   priority?: ProjectPriority;
   profileId?: string;
 }) {
-  const profileId = await getProfileId(data.profileId);
-  const userId = await resolveUserId();
+  const { userId, profileId } = await requireProfileScope(data.profileId);
   const project = await prisma.project.create({
     data: {
       userId,
@@ -445,9 +435,9 @@ export async function toggleDocumentComplete(docId: string, isCompleted: boolean
 }
 
 export async function getFundingProjects(profileId?: string) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   return prisma.project.findMany({
-    where: pid ? { profileId: pid } : {},
+    where: whereProfileOwned(pid),
     include: {
       fundingSources: { where: { isActive: true } },
       budgets: { orderBy: { version: "desc" }, take: 1 },
@@ -457,6 +447,9 @@ export async function getFundingProjects(profileId?: string) {
 }
 
 export async function generateFundingExport(projectId: string, format: "csv" | "summary" = "csv") {
+  const { userId } = await requireProfileScope();
+  await assertProjectOwned(userId, projectId);
+
   const detail = await getProjectDetail(projectId);
   if (!detail) return "";
 
@@ -498,6 +491,8 @@ export async function generateFundingExport(projectId: string, format: "csv" | "
       reason: c.reason,
     })),
   });
+
+  await auditSensitiveMutation(userId, "export", "funding.project.export", "Project", projectId, { format });
 
   return format === "summary" ? toSummaryText(report) : toCSV(report);
 }
@@ -568,7 +563,8 @@ export async function seedFundingProjects() {
   await generateScenarios(project.id);
 
   const opps = await prisma.opportunity.findMany({
-    where: { category: { in: ["GRANTS", "REBATES", "TAX_CREDITS"] } },
+    // SECURITY_SCOPE: seed-bootstrap
+    where: { userId: project.userId, category: { in: ["GRANTS", "REBATES", "TAX_CREDITS"] } },
     take: 2,
   });
   for (const opp of opps) {

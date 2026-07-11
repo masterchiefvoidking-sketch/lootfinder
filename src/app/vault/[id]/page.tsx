@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getApplicationDetail } from "@/lib/services/vault";
+import { resolveUserId } from "@/lib/auth/scoping";
 import { ReviewPanel } from "@/components/vault/review-panel";
 import { ExportBundleControls } from "@/components/vault/export-bundle-controls";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,7 +23,8 @@ export default async function ApplicationWorkspacePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const detail = await getApplicationDetail(id);
+  const userId = await resolveUserId();
+  const detail = await getApplicationDetail(id, userId);
   if (!detail) notFound();
 
   const { app, docSuggestions, review, canSubmit: ready } = detail;

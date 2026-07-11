@@ -1,16 +1,22 @@
 import { prisma } from "@/lib/prisma";
-import { AuthError } from "./types";
-import { recordSecurityAuditEvent } from "./audit";
+import { AuthorizationError } from "./authorization";
+import { auditDeniedAccess } from "./audit";
 
-async function deny(userId: string | undefined, action: string, targetType: string, targetId: string) {
-  await recordSecurityAuditEvent({
-    userId,
-    action,
-    targetType,
-    targetId,
-    outcome: "denied",
-  });
-  throw new AuthError("Forbidden", 403);
+async function deny(
+  userId: string | undefined,
+  action: string,
+  targetType: string,
+  targetId: string,
+  reasonCode: "OWNERSHIP_MISMATCH" | "RESOURCE_UNAVAILABLE" = "RESOURCE_UNAVAILABLE",
+) {
+  await auditDeniedAccess(userId, action, targetType, targetId, reasonCode);
+  throw new AuthorizationError(reasonCode);
+}
+
+export async function assertUserOwned(userId: string, recordUserId: string | null | undefined) {
+  if (!recordUserId || recordUserId !== userId) {
+    await deny(userId, "user.access", "User", userId);
+  }
 }
 
 export async function assertProfileOwned(userId: string, profileId: string) {
@@ -34,10 +40,19 @@ export async function assertOpportunityOwned(userId: string, opportunityId: stri
 export async function assertProjectOwned(userId: string, projectId: string) {
   const project = await prisma.project.findFirst({
     where: { id: projectId, userId },
-    select: { id: true },
+    select: { id: true, profileId: true },
   });
   if (!project) await deny(userId, "project.access", "Project", projectId);
   return project;
+}
+
+export async function assertProjectTaskOwned(userId: string, taskId: string) {
+  const task = await prisma.projectTask.findFirst({
+    where: { id: taskId, project: { userId } },
+    select: { id: true, projectId: true },
+  });
+  if (!task) await deny(userId, "project_task.access", "ProjectTask", taskId);
+  return task;
 }
 
 export async function assertConnectorOwned(userId: string, connectorId: string) {
@@ -76,10 +91,13 @@ export async function assertAutomationRuleOwned(userId: string, ruleId: string) 
   return rule;
 }
 
+/** Alias for automation rule ownership. */
+export const assertAutomationOwned = assertAutomationRuleOwned;
+
 export async function assertVaultApplicationOwned(userId: string, applicationId: string) {
   const app = await prisma.vaultApplication.findFirst({
     where: { id: applicationId, profile: { userId } },
-    select: { id: true },
+    select: { id: true, profileId: true },
   });
   if (!app) await deny(userId, "vault_application.access", "VaultApplication", applicationId);
   return app;
@@ -88,10 +106,58 @@ export async function assertVaultApplicationOwned(userId: string, applicationId:
 export async function assertVaultDocumentOwned(userId: string, documentId: string) {
   const doc = await prisma.vaultDocument.findFirst({
     where: { id: documentId, profile: { userId } },
-    select: { id: true },
+    select: { id: true, profileId: true },
   });
   if (!doc) await deny(userId, "vault_document.access", "VaultDocument", documentId);
   return doc;
+}
+
+/** Alias matching spec naming. */
+export const assertDocumentOwned = assertVaultDocumentOwned;
+
+export async function assertDocumentVersionOwned(userId: string, versionId: string) {
+  const version = await prisma.documentVersion.findFirst({
+    where: { id: versionId, document: { profile: { userId } } },
+    select: { id: true, documentId: true },
+  });
+  if (!version) await deny(userId, "document_version.access", "DocumentVersion", versionId);
+  return version;
+}
+
+export async function assertWatchlistOwned(userId: string, watchlistId: string) {
+  const list = await prisma.radarWatchlist.findFirst({
+    where: { id: watchlistId, profile: { userId } },
+    select: { id: true, profileId: true },
+  });
+  if (!list) await deny(userId, "watchlist.access", "RadarWatchlist", watchlistId);
+  return list;
+}
+
+export async function assertIncomeRecordOwned(userId: string, recordId: string) {
+  const record = await prisma.incomeRecord.findFirst({
+    where: { id: recordId, profile: { userId } },
+    select: { id: true },
+  });
+  if (!record) await deny(userId, "income_record.access", "IncomeRecord", recordId);
+  return record;
+}
+
+export async function assertSavingsRecordOwned(userId: string, recordId: string) {
+  const record = await prisma.savingsRecord.findFirst({
+    where: { id: recordId, profile: { userId } },
+    select: { id: true },
+  });
+  if (!record) await deny(userId, "savings_record.access", "SavingsRecord", recordId);
+  return record;
+}
+
+export async function assertSavedSearchOwned(userId: string, searchId: string) {
+  const search = await prisma.opportunitySavedSearch.findFirst({
+    where: { id: searchId, profile: { userId } },
+    select: { id: true },
+  });
+  if (!search) await deny(userId, "saved_search.access", "OpportunitySavedSearch", searchId);
+  return search;
 }
 
 export async function opportunityOwnedByUser(userId: string, opportunityId: string): Promise<boolean> {

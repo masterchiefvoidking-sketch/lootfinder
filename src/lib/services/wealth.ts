@@ -29,19 +29,11 @@ import {
   type AttributionChain,
   type TimelineBucket,
 } from "@/lib/wealth";
-import { getActiveProfile, getActiveProfileForMatching } from "./profile";
+import { requireProfileScope, whereProfileOwned } from "@/lib/auth/profile-scope";
+import { assertIncomeRecordOwned, assertOpportunityOwned } from "@/lib/auth/ownership";
+import { auditSensitiveMutation } from "@/lib/auth/audit";
 import { resolveUserId } from "@/lib/auth/scoping";
 import { EFFORT_TIME_MINUTES } from "@/lib/command-center/constants";
-
-async function getProfileId(profileId?: string | null): Promise<string | null> {
-  const userId = await resolveUserId();
-  if (profileId) {
-    const profile = await prisma.userProfile.findFirst({ where: { id: profileId, userId } });
-    return profile?.id ?? null;
-  }
-  const profile = await getActiveProfile(userId);
-  return profile?.id ?? null;
-}
 
 export async function recordIncome(data: {
   opportunityId?: string;
@@ -55,7 +47,10 @@ export async function recordIncome(data: {
   paymentDate?: Date;
   notes?: string;
 }) {
-  const profileId = await getProfileId(data.profileId);
+  const { userId, profileId } = await requireProfileScope(data.profileId);
+  if (data.opportunityId) {
+    await assertOpportunityOwned(userId, data.opportunityId);
+  }
   const record = await prisma.incomeRecord.create({
     data: {
       profileId,
@@ -97,7 +92,10 @@ export async function recordSavings(data: {
   description?: string;
   redeemedAt?: Date;
 }) {
-  const profileId = await getProfileId(data.profileId);
+  const { userId, profileId } = await requireProfileScope(data.profileId);
+  if (data.opportunityId) {
+    await assertOpportunityOwned(userId, data.opportunityId);
+  }
   const record = await prisma.savingsRecord.create({
     data: {
       profileId,
@@ -138,7 +136,10 @@ export async function recordAsset(data: {
   status?: ValueStatus;
   acquisitionDate?: Date;
 }) {
-  const profileId = await getProfileId(data.profileId);
+  const { userId, profileId } = await requireProfileScope(data.profileId);
+  if (data.opportunityId) {
+    await assertOpportunityOwned(userId, data.opportunityId);
+  }
   return prisma.assetRecord.create({
     data: {
       profileId,
@@ -154,32 +155,35 @@ export async function recordAsset(data: {
   });
 }
 
-export async function confirmIncome(id: string, paymentDate?: Date) {
+export async function confirmIncome(id: string, userId: string, paymentDate?: Date) {
+  await assertIncomeRecordOwned(userId, id);
   const record = await prisma.incomeRecord.update({
     where: { id },
     data: { status: "CONFIRMED", paymentDate: paymentDate ?? new Date() },
   });
   await refreshWealthSnapshot(record.profileId);
   await checkAndUnlockAchievements(record.profileId);
+  await auditSensitiveMutation(userId, "financial", "income.confirm", "IncomeRecord", id);
   return record;
 }
 
 export async function getROIMetrics(profileId?: string | null): Promise<ROIMetrics> {
-  const pid = profileId ?? (await getProfileId());
-  const where = pid ? { profileId: pid } : {};
+  const { userId, profileId: pid } = await requireProfileScope(profileId);
+  const profileWhere = whereProfileOwned(pid);
 
   const [income, savings, outcomes, opportunities, timeline] = await Promise.all([
-    prisma.incomeRecord.findMany({ where }),
-    prisma.savingsRecord.findMany({ where }),
+    prisma.incomeRecord.findMany({ where: profileWhere }),
+    prisma.savingsRecord.findMany({ where: profileWhere }),
     prisma.opportunityOutcome.findMany({
-      where: pid ? { opportunity: { /* all opps for now */ } } : undefined,
+      where: { opportunity: { userId } },
       include: { opportunity: true },
     }),
     prisma.opportunity.findMany({
+      where: { userId },
       include: { savedLoot: true, score: true, source: true },
     }),
     prisma.timelineEvent.findMany({
-      where: { type: { in: ["APPLICATION_SUBMITTED", "WON"] } },
+      where: { type: { in: ["APPLICATION_SUBMITTED", "WON"] }, opportunity: { userId } },
     }),
   ]);
 
@@ -196,22 +200,23 @@ export async function getROIMetrics(profileId?: string | null): Promise<ROIMetri
 }
 
 export async function getWealthDashboard(profileId?: string): Promise<WealthDashboardData> {
-  const pid = await getProfileId(profileId);
+  const { userId, profileId: pid } = await requireProfileScope(profileId);
   const metrics = await getROIMetrics(pid);
+  const profileWhere = whereProfileOwned(pid);
 
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const yearStart = new Date(now.getFullYear(), 0, 1);
-  const where = pid ? { profileId: pid } : {};
 
   const [income, savings, opportunities, outcomes, analyses] = await Promise.all([
-    prisma.incomeRecord.findMany({ where, include: { opportunity: { include: { source: true } } } }),
-    prisma.savingsRecord.findMany({ where, include: { opportunity: { include: { source: true } } } }),
+    prisma.incomeRecord.findMany({ where: profileWhere, include: { opportunity: { include: { source: true } } } }),
+    prisma.savingsRecord.findMany({ where: profileWhere, include: { opportunity: { include: { source: true } } } }),
     prisma.opportunity.findMany({
+      where: { userId },
       include: { savedLoot: true, score: true, source: true, outcomes: true },
     }),
-    prisma.opportunityOutcome.findMany({ include: { opportunity: true } }),
-    prisma.opportunityAnalysis.findMany({ orderBy: { createdAt: "desc" } }),
+    prisma.opportunityOutcome.findMany({ where: { opportunity: { userId } }, include: { opportunity: true } }),
+    prisma.opportunityAnalysis.findMany({ where: { opportunity: { userId } }, orderBy: { createdAt: "desc" } }),
   ]);
 
   const sumInRange = (records: { amount: number; createdAt: Date; status: string }[], start: Date) => ({
@@ -327,14 +332,14 @@ export async function getWealthDashboard(profileId?: string): Promise<WealthDash
 }
 
 export async function getValueTimeline(period: TimelinePeriod = "MONTHLY", profileId?: string): Promise<TimelineBucket[]> {
-  const pid = await getProfileId(profileId);
-  const where = pid ? { profileId: pid } : {};
+  const { userId, profileId: pid } = await requireProfileScope(profileId);
+  const profileWhere = whereProfileOwned(pid);
 
   const [income, savings, outcomes, opportunities] = await Promise.all([
-    prisma.incomeRecord.findMany({ where }),
-    prisma.savingsRecord.findMany({ where }),
-    prisma.opportunityOutcome.findMany({ include: { opportunity: true } }),
-    prisma.opportunity.findMany({ select: { estimatedValue: true, createdAt: true } }),
+    prisma.incomeRecord.findMany({ where: profileWhere }),
+    prisma.savingsRecord.findMany({ where: profileWhere }),
+    prisma.opportunityOutcome.findMany({ where: { opportunity: { userId } }, include: { opportunity: true } }),
+    prisma.opportunity.findMany({ where: { userId }, select: { estimatedValue: true, createdAt: true } }),
   ]);
 
   const events = [
@@ -374,16 +379,16 @@ export async function getValueTimeline(period: TimelinePeriod = "MONTHLY", profi
 }
 
 export async function getAttributionChains(profileId?: string): Promise<AttributionChain[]> {
-  const pid = await getProfileId(profileId);
-  const where = pid ? { profileId: pid } : {};
+  const { profileId: pid } = await requireProfileScope(profileId);
+  const profileWhere = whereProfileOwned(pid);
 
   const [income, savings] = await Promise.all([
     prisma.incomeRecord.findMany({
-      where,
+      where: profileWhere,
       include: { opportunity: { include: { source: true } }, evidence: true },
     }),
     prisma.savingsRecord.findMany({
-      where,
+      where: profileWhere,
       include: { opportunity: { include: { source: true } }, evidence: true },
     }),
   ]);
@@ -428,10 +433,10 @@ export async function getAttributionChains(profileId?: string): Promise<Attribut
 }
 
 export async function refreshWealthSnapshot(profileId?: string | null) {
-  const pid = profileId ?? (await getProfileId());
+  const { profileId: pid } = await requireProfileScope(profileId);
   const metrics = await getROIMetrics(pid);
   const assets = await prisma.assetRecord.aggregate({
-    where: pid ? { profileId: pid } : {},
+    where: whereProfileOwned(pid),
     _sum: { estimatedMarketValue: true },
   });
 
@@ -473,15 +478,15 @@ export async function refreshWealthSnapshot(profileId?: string | null) {
 }
 
 export async function checkAndUnlockAchievements(profileId?: string | null) {
-  const pid = profileId ?? (await getProfileId());
+  const { profileId: pid } = await requireProfileScope(profileId);
   const metrics = await getROIMetrics(pid);
   const existing = await prisma.achievement.findMany({
-    where: pid ? { profileId: pid } : {},
+    where: whereProfileOwned(pid),
     select: { type: true },
   });
 
   const income = await prisma.incomeRecord.findMany({
-    where: { ...(pid ? { profileId: pid } : {}), category: "GRANT", status: "CONFIRMED" },
+    where: { ...whereProfileOwned(pid), category: "GRANT", status: "CONFIRMED" },
     take: 1,
   });
 
@@ -507,8 +512,8 @@ export async function checkAndUnlockAchievements(profileId?: string | null) {
 }
 
 export async function seedWealthGoalsIfEmpty(profileId?: string) {
-  const pid = await getProfileId(profileId);
-  const count = await prisma.wealthGoal.count({ where: pid ? { profileId: pid } : {} });
+  const { profileId: pid } = await requireProfileScope(profileId);
+  const count = await prisma.wealthGoal.count({ where: whereProfileOwned(pid) });
   if (count > 0) return;
 
   for (const g of DEFAULT_WEALTH_GOALS) {
@@ -519,18 +524,19 @@ export async function seedWealthGoalsIfEmpty(profileId?: string) {
 }
 
 export async function getWealthGoals(profileId?: string) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
+  const profileWhere = whereProfileOwned(pid);
   const goals = await prisma.wealthGoal.findMany({
-    where: { ...(pid ? { profileId: pid } : {}), isActive: true },
+    where: { ...profileWhere, isActive: true },
   });
 
   const metrics = await getROIMetrics(pid);
   const grantsWon = await prisma.incomeRecord.count({
-    where: { ...(pid ? { profileId: pid } : {}), category: "GRANT", status: "CONFIRMED" },
+    where: { ...profileWhere, category: "GRANT", status: "CONFIRMED" },
   });
-  const assets = await prisma.assetRecord.count({ where: pid ? { profileId: pid } : {} });
+  const assets = await prisma.assetRecord.count({ where: profileWhere });
   const utilitySavings = await prisma.savingsRecord.aggregate({
-    where: { ...(pid ? { profileId: pid } : {}), category: { in: ["UTILITY_INCENTIVE", "ENERGY_REBATE"] } },
+    where: { ...profileWhere, category: { in: ["UTILITY_INCENTIVE", "ENERGY_REBATE"] } },
     _sum: { amount: true },
   });
 
@@ -550,24 +556,34 @@ export async function getWealthGoals(profileId?: string) {
 }
 
 export async function getAchievements(profileId?: string) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   return prisma.achievement.findMany({
-    where: pid ? { profileId: pid } : {},
+    where: whereProfileOwned(pid),
     orderBy: { unlockedAt: "desc" },
   });
 }
 
-export async function generateWealthExport(profileId?: string, format: "csv" | "tax" = "csv") {
-  const pid = await getProfileId(profileId);
-  const profile = await getActiveProfileForMatching();
+export async function generateWealthExport(
+  profileId: string | undefined,
+  format: "csv" | "tax",
+  userId: string,
+) {
+  const { profileId: pid } = await requireProfileScope(profileId);
+  const profileWhere = whereProfileOwned(pid);
+  const profile = await prisma.userProfile.findUnique({
+    where: { id: pid },
+    select: { name: true },
+  });
   const [metrics, income, savings, assets, attribution, timeline] = await Promise.all([
     getROIMetrics(pid),
-    prisma.incomeRecord.findMany({ where: pid ? { profileId: pid } : {}, include: { opportunity: true } }),
-    prisma.savingsRecord.findMany({ where: pid ? { profileId: pid } : {}, include: { opportunity: true } }),
-    prisma.assetRecord.findMany({ where: pid ? { profileId: pid } : {} }),
-    getAttributionChains(pid ?? undefined),
-    getValueTimeline("MONTHLY", pid ?? undefined),
+    prisma.incomeRecord.findMany({ where: profileWhere, include: { opportunity: true } }),
+    prisma.savingsRecord.findMany({ where: profileWhere, include: { opportunity: true } }),
+    prisma.assetRecord.findMany({ where: profileWhere }),
+    getAttributionChains(pid),
+    getValueTimeline("MONTHLY", pid),
   ]);
+
+  await auditSensitiveMutation(userId, "export", "wealth.export", "UserProfile", pid, { format });
 
   const data = buildExportData({
     generatedAt: new Date().toISOString(),
@@ -589,9 +605,11 @@ export async function generateWealthExport(profileId?: string, format: "csv" | "
   return format === "tax" ? toTaxReadySummary(data) : toCSV(data);
 }
 
-export async function syncFromOpportunityOutcome(opportunityId: string) {
+export async function syncFromOpportunityOutcome(opportunityId: string, actorUserId?: string) {
+  const userId = actorUserId ?? (await resolveUserId());
+  await assertOpportunityOwned(userId, opportunityId);
   const outcome = await prisma.opportunityOutcome.findFirst({
-    where: { opportunityId },
+    where: { opportunityId, opportunity: { userId } },
     orderBy: { createdAt: "desc" },
     include: { opportunity: { include: { source: true } } },
   });
@@ -629,6 +647,7 @@ export async function syncFromOpportunityOutcome(opportunityId: string) {
 }
 
 export async function seedWealthFromExistingData() {
+  // SECURITY_SCOPE: seed-bootstrap — assigns wealth records to active session profile during db:seed
   const outcomes = await prisma.opportunityOutcome.findMany({
     where: { valueCaptured: { gt: 0 } },
     include: { opportunity: true },
@@ -642,12 +661,15 @@ export async function seedWealthFromExistingData() {
   }
 
   const won = await prisma.opportunity.findMany({
+    // SECURITY_SCOPE: seed-bootstrap
     where: { savedLoot: { status: "WON" } },
     include: { source: true },
   });
 
   for (const opp of won) {
-    const hasRecord = await prisma.incomeRecord.findFirst({ where: { opportunityId: opp.id } });
+    const hasRecord = await prisma.incomeRecord.findFirst({
+      where: { opportunityId: opp.id, opportunity: { userId: opp.userId } },
+    });
     if (!hasRecord) {
       await recordIncome({
         opportunityId: opp.id,

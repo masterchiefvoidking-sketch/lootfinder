@@ -902,13 +902,13 @@ function revalidateWealth() {
 export async function exportWealthAction(format: "csv" | "tax" = "csv") {
   const ctx = await requireAuthContext();
 
-  return generateWealthExport(undefined, format);
+  return generateWealthExport(undefined, format, ctx.userId);
 }
 
 export async function confirmIncomeAction(id: string) {
   const ctx = await requireAuthContext();
 
-  await confirmIncome(id);
+  await confirmIncome(id, ctx.userId);
   revalidateWealth();
   return { success: true };
 }
@@ -1104,7 +1104,7 @@ export async function setUserApprovalAction(applicationId: string, approved: boo
   const ctx = await requireAuthContext();
   await assertVaultApplicationOwned(ctx.userId, applicationId);
 
-  await setUserApproval(applicationId, approved);
+  await setUserApproval(applicationId, approved, ctx.userId);
   revalidatePath(`/vault/${applicationId}`);
   revalidateVault();
   return { success: true };
@@ -1114,7 +1114,7 @@ export async function applyReusableAnswersAction(applicationId: string) {
   const ctx = await requireAuthContext();
   await assertVaultApplicationOwned(ctx.userId, applicationId);
 
-  await applyReusableAnswers(applicationId);
+  await applyReusableAnswers(applicationId, ctx.userId);
   revalidatePath(`/vault/${applicationId}`);
   return { success: true };
 }
@@ -1132,7 +1132,8 @@ export async function exportBundleAction(
     applicationId,
     format,
     includeSensitive,
-    userConfirmed
+    userConfirmed,
+    ctx.userId,
   );
   if ("error" in result) return { error: result.error };
   return { success: true, content: result.content };
@@ -1382,7 +1383,7 @@ export async function reverifyOpportunityAction(opportunityId: string) {
   await assertOpportunityOwned(ctx.userId, opportunityId);
 
   const { verifyOpportunity } = await import("@/lib/services/vee");
-  await verifyOpportunity(opportunityId);
+  await verifyOpportunity(opportunityId, ctx.userId);
   revalidatePath(`/opportunities/${opportunityId}`);
   revalidatePath("/verification");
   return { success: true };

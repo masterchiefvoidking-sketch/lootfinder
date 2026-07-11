@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { resolveUserId } from "@/lib/auth/scoping";
+import { auditSensitiveMutation } from "@/lib/auth/audit";
 import type {
   FeedbackRating,
   GoalType,
@@ -504,18 +505,31 @@ export async function resetPreferencesOnly() {
 }
 
 export async function exportLearningData(includeHistory = false) {
+  const userId = await resolveUserId();
+  const userOpps = await prisma.opportunity.findMany({ where: { userId }, select: { id: true } });
+  const oppIds = userOpps.map((o) => o.id);
+  const oppScope = oppIds.length ? { opportunityId: { in: oppIds } } : { opportunityId: "__none__" };
+
   const [settings, prefs, interactionCount, outcomeCount, feedbackCount, goals, interactions, outcomes, feedback] =
     await Promise.all([
       getIntelligenceSettings(),
       getLearnedPreferences(),
-      prisma.interactionEvent.count(),
-      prisma.opportunityOutcome.count(),
-      prisma.recommendationFeedback.count(),
+      prisma.interactionEvent.count({ where: oppScope }),
+      prisma.opportunityOutcome.count({ where: oppScope }),
+      prisma.recommendationFeedback.count({ where: oppScope }),
       prisma.intelligenceGoal.findMany(),
-      includeHistory ? prisma.interactionEvent.findMany({ take: 1000 }) : Promise.resolve(undefined),
-      includeHistory ? prisma.opportunityOutcome.findMany({ include: { opportunity: true }, take: 1000 }) : Promise.resolve(undefined),
-      includeHistory ? prisma.recommendationFeedback.findMany({ include: { opportunity: true }, take: 1000 }) : Promise.resolve(undefined),
+      includeHistory ? prisma.interactionEvent.findMany({ where: oppScope, take: 1000 }) : Promise.resolve(undefined),
+      includeHistory
+        ? prisma.opportunityOutcome.findMany({ where: oppScope, include: { opportunity: true }, take: 1000 })
+        : Promise.resolve(undefined),
+      includeHistory
+        ? prisma.recommendationFeedback.findMany({ where: oppScope, include: { opportunity: true }, take: 1000 })
+        : Promise.resolve(undefined),
     ]);
+
+  await auditSensitiveMutation(userId, "export", "learning.export", "LearnedPreferences", userId, {
+    includeHistory,
+  });
 
   return buildLearningExport({
     settings,

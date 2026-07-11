@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { parseJsonArray, stringifyJsonArray } from "@/lib/utils";
 import { resolveUserId, forbidden } from "@/lib/auth/scoping";
+import { auditSensitiveMutation } from "@/lib/auth/audit";
 import type { ProfileFormData } from "@/lib/validations";
 import type { ProfileForMatching } from "@/lib/matching";
 import type { OpportunityCategory, ProfileType } from "@/generated/prisma/client";
@@ -226,6 +227,7 @@ export async function deleteProfile(id: string, userId: string) {
   if (!profile) return null;
   const wasActive = profile.isActive;
   await prisma.userProfile.delete({ where: { id } });
+  await auditSensitiveMutation(userId, "delete", "profile.delete", "UserProfile", id);
   if (wasActive) {
     const next = await prisma.userProfile.findFirst({
       where: { userId },

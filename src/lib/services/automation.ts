@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { forbidden } from "@/lib/auth/scoping";
+import { auditSensitiveMutation } from "@/lib/auth/audit";
 import type {
   AutomationActionType,
   AutomationRuleTrigger,
@@ -195,7 +196,9 @@ export async function toggleAutomationRule(id: string, isActive: boolean, userId
 export async function deleteAutomationRule(id: string, userId: string) {
   const rule = await prisma.automationRule.findFirst({ where: { id, userId } });
   if (!rule) forbidden();
-  return prisma.automationRule.delete({ where: { id } });
+  await prisma.automationRule.delete({ where: { id } });
+  await auditSensitiveMutation(userId, "automation", "automation.rule.delete", "AutomationRule", id);
+  return rule;
 }
 
 async function executeRuleAction(

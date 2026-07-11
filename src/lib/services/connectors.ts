@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { resolveUserId, forbidden } from "@/lib/auth/scoping";
+import { assertProfileOwned } from "@/lib/auth/ownership";
+import { auditSensitiveMutation } from "@/lib/auth/audit";
 import { createImportDraft } from "./import-queue";
 import type {
   IntegrationCategory,
@@ -36,8 +38,8 @@ import {
 
 async function getProfileId(userId: string, profileId?: string | null): Promise<string | null> {
   if (profileId) {
-    const profile = await prisma.userProfile.findFirst({ where: { id: profileId, userId } });
-    return profile?.id ?? null;
+    await assertProfileOwned(userId, profileId);
+    return profileId;
   }
   const profile = await prisma.userProfile.findFirst({ where: { userId, isActive: true } });
   return profile?.id ?? null;
@@ -223,6 +225,10 @@ export async function connectIntegration(
     );
   }
 
+  await auditSensitiveMutation(userId, "connector", "connector.connect", "Connector", connector.id, {
+    registryId,
+  });
+
   return connector;
 }
 
@@ -253,6 +259,8 @@ export async function revokeIntegration(connectorId: string, userId: string, pro
     connectorId,
     pid,
   );
+
+  await auditSensitiveMutation(userId, "credential", "connector.revoke", "Connector", connectorId);
 
   return updated;
 }

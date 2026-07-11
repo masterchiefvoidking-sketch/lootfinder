@@ -29,19 +29,8 @@ import {
   type MarketplaceAnalytics,
   type DealBreakdown,
 } from "@/lib/marketplace";
-import { getActiveProfile } from "./profile";
-import { resolveUserId } from "@/lib/auth/scoping";
+import { requireProfileScope, whereProfileOwned } from "@/lib/auth/profile-scope";
 import { parseJsonArray } from "@/lib/utils";
-
-async function getProfileId(profileId?: string | null): Promise<string | null> {
-  const userId = await resolveUserId();
-  if (profileId) {
-    const profile = await prisma.userProfile.findFirst({ where: { id: profileId, userId } });
-    return profile?.id ?? null;
-  }
-  const profile = await getActiveProfile(userId);
-  return profile?.id ?? null;
-}
 
 export async function analyzeAndRateListing(listingId: string) {
   const listing = await prisma.listing.findUnique({
@@ -307,9 +296,9 @@ export async function getListingDetail(id: string) {
 }
 
 export async function saveListing(listingId: string, status: SavedListingStatus = "WATCHING", profileId?: string) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   return prisma.savedListing.upsert({
-    where: { listingId_profileId: { listingId, profileId: pid ?? "" } },
+    where: { listingId_profileId: { listingId, profileId: pid } },
     create: { listingId, profileId: pid, status },
     update: { status },
   });
@@ -331,9 +320,9 @@ export async function updateSavedListingStatus(
 }
 
 export async function getSavedListings(profileId?: string) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   return prisma.savedListing.findMany({
-    where: pid ? { profileId: pid } : {},
+    where: whereProfileOwned(pid),
     include: { listing: { include: { photos: { take: 1 } } } },
     orderBy: { updatedAt: "desc" },
   });
@@ -350,7 +339,7 @@ export async function createWishlist(data: {
   savingsThreshold?: number;
   profileId?: string;
 }) {
-  const pid = await getProfileId(data.profileId);
+  const { profileId: pid } = await requireProfileScope(data.profileId);
   return prisma.wishlist.create({
     data: {
       profileId: pid,
@@ -367,9 +356,9 @@ export async function createWishlist(data: {
 }
 
 export async function getWishlists(profileId?: string) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   return prisma.wishlist.findMany({
-    where: { ...(pid ? { profileId: pid } : {}), isActive: true },
+    where: { ...whereProfileOwned(pid), isActive: true },
     orderBy: { createdAt: "desc" },
   });
 }
@@ -467,10 +456,10 @@ export async function compareListingIds(ids: string[]) {
 }
 
 export async function getPriceAlerts(profileId?: string, unreadOnly = false) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   return prisma.priceAlert.findMany({
     where: {
-      ...(pid ? { profileId: pid } : {}),
+      ...whereProfileOwned(pid),
       ...(unreadOnly ? { isRead: false } : {}),
     },
     include: { listing: true, wishlist: true },
@@ -487,9 +476,9 @@ export async function markAlertRead(alertId: string) {
 }
 
 export async function getMarketplaceAnalytics(profileId?: string): Promise<MarketplaceAnalytics> {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   const purchases = await prisma.purchase.findMany({
-    where: pid ? { profileId: pid } : {},
+    where: whereProfileOwned(pid),
     include: { listing: true },
   });
 
@@ -514,7 +503,7 @@ export async function recordPurchase(data: {
   isResale?: boolean;
   profileId?: string;
 }) {
-  const pid = await getProfileId(data.profileId);
+  const { profileId: pid } = await requireProfileScope(data.profileId);
   const listing = await prisma.listing.findUnique({ where: { id: data.listingId } });
   if (!listing) return null;
 
@@ -561,7 +550,7 @@ export async function recordPurchase(data: {
 }
 
 export async function addListingNote(listingId: string, content: string, noteType = "general", profileId?: string) {
-  const pid = await getProfileId(profileId);
+  const { profileId: pid } = await requireProfileScope(profileId);
   return prisma.listingNote.create({
     data: { listingId, profileId: pid, content, noteType },
   });
@@ -653,8 +642,8 @@ export async function seedMarketplaceListings() {
     }
   }
 
-  const pid = await getProfileId();
-  const existingWishlists = await prisma.wishlist.count({ where: pid ? { profileId: pid } : {} });
+  const { profileId: pid } = await requireProfileScope();
+  const existingWishlists = await prisma.wishlist.count({ where: whereProfileOwned(pid) });
   if (existingWishlists === 0) {
     await createWishlist({
       name: "Table Saw",
@@ -662,7 +651,7 @@ export async function seedMarketplaceListings() {
       categories: ["TOOLS"],
       targetPrice: 500,
       maxDistanceMiles: 30,
-      profileId: pid ?? undefined,
+      profileId: pid,
     });
     await createWishlist({
       name: "Dump Trailer",
@@ -670,7 +659,7 @@ export async function seedMarketplaceListings() {
       categories: ["TRAILERS"],
       targetPrice: 3500,
       maxDistanceMiles: 50,
-      profileId: pid ?? undefined,
+      profileId: pid,
     });
   }
 }
