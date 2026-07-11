@@ -1,4 +1,14 @@
+/**
+ * @deprecated Use `@/lib/connectors/registry` canonical API.
+ * Thin compatibility layer for Source Engine pages.
+ */
+import {
+  listConnectorDefinitions,
+  getConnectorDefinition as getCanonical,
+  type ConnectorDefinition as CanonicalDef,
+} from "@/lib/connectors/catalog";
 import type { CollectionMethod, OpportunityCategory } from "@/generated/prisma/client";
+import { legacyCollectionMethodToCanonical } from "@/lib/connectors/catalog/collection-methods";
 
 export type ParserType =
   | "manual"
@@ -21,116 +31,68 @@ export interface SourceConnector {
   enabled: boolean;
   termsUrl?: string;
   homepageUrl?: string;
+  connectorKey: string;
+  complianceStatus: string;
+  definitionStatus: string;
 }
 
-export const SOURCE_CONNECTORS: SourceConnector[] = [
-  {
-    id: "grants-gov",
-    name: "Grants.gov",
-    category: "GRANTS",
-    collectionMethod: "OFFICIAL_API",
-    allowedFrequency: "Daily",
-    parserType: "json_api",
-    outputFields: ["title", "summary", "deadline", "eligibility", "sourceUrl"],
-    riskNotes: "Use official API only. No scraping.",
-    enabled: false,
-    termsUrl: "https://www.grants.gov",
-    homepageUrl: "https://www.grants.gov",
-  },
-  {
-    id: "sba-resources",
-    name: "SBA.gov Resources",
-    category: "BUSINESS_FUNDING",
-    collectionMethod: "RSS_FEED",
-    allowedFrequency: "Weekly",
-    parserType: "rss",
+const PARSER_MAP: Record<string, ParserType> = {
+  "manual.form": "manual",
+  "csv.opportunity": "csv",
+  "json.opportunity": "json_api",
+  "json.api": "json_api",
+  "rss.feed": "rss",
+  "newsletter.text": "newsletter_text",
+  "url.capture": "url_capture",
+};
+
+const CATEGORY_DEFAULT: OpportunityCategory = "GRANTS";
+
+function toSourceConnector(def: CanonicalDef): SourceConnector {
+  const legacyId = def.legacySourceId ?? def.key;
+  const method = def.collectionMethods[0] ?? "USER_UPLOAD";
+  const legacyMethod = canonicalToLegacyCollectionMethod(method);
+
+  return {
+    id: legacyId,
+    connectorKey: def.key,
+    name: def.name,
+    category: CATEGORY_DEFAULT,
+    collectionMethod: legacyMethod,
+    allowedFrequency: def.supportsScheduledSync ? "Daily" : "Manual",
+    parserType: def.parserKey ? (PARSER_MAP[def.parserKey] ?? "none") : "none",
     outputFields: ["title", "summary", "sourceUrl"],
-    riskNotes: "RSS/public feeds only.",
-    enabled: false,
-    homepageUrl: "https://www.sba.gov",
-  },
-  {
-    id: "govdeals-saved-search",
-    name: "GovDeals Saved Search",
-    category: "AUCTIONS",
-    collectionMethod: "SAVED_SEARCH_URL",
-    allowedFrequency: "Manual check",
-    parserType: "url_capture",
-    outputFields: ["title", "sourceUrl", "estimatedValue"],
-    riskNotes: "User checks saved search URL manually. No automated scraping.",
-    enabled: true,
-    homepageUrl: "https://www.govdeals.com",
-  },
-  {
-    id: "utility-rebate-csv",
-    name: "Utility Rebate CSV",
-    category: "REBATES",
-    collectionMethod: "CSV_DOWNLOAD",
-    allowedFrequency: "Monthly",
-    parserType: "csv",
-    outputFields: ["title", "category", "value", "deadline", "location", "eligibility", "description", "url"],
-    riskNotes: "Import official downloadable CSV only.",
-    enabled: true,
-  },
-  {
-    id: "manufacturer-promo-paste",
-    name: "Manufacturer Promo Newsletter",
-    category: "DISCOUNTS",
-    collectionMethod: "EMAIL_NEWSLETTER",
-    allowedFrequency: "On receipt",
-    parserType: "newsletter_text",
-    outputFields: ["title", "summary", "sourceUrl", "deadline"],
-    riskNotes: "User pastes newsletter text. No mailbox access.",
-    enabled: true,
-  },
-  {
-    id: "manual-url-capture",
-    name: "Manual URL Capture",
-    category: "FREEBIES",
-    collectionMethod: "BROWSER_PASTE",
-    allowedFrequency: "On demand",
-    parserType: "url_capture",
-    outputFields: ["title", "sourceUrl", "summary"],
-    riskNotes: "User pastes URL and adds summary manually.",
-    enabled: true,
-  },
-  {
-    id: "local-gov-dataset",
-    name: "Local Government Open Data",
-    category: "LOCAL_PROGRAMS",
-    collectionMethod: "GOVERNMENT_DATASET",
-    allowedFrequency: "Monthly",
-    parserType: "csv",
-    outputFields: ["title", "description", "url", "location", "eligibility"],
-    riskNotes: "Use official open data portals and CSV exports.",
-    enabled: false,
-  },
-  {
-    id: "craigslist-saved-search",
-    name: "Craigslist Saved Search",
-    category: "MARKETPLACE_DEALS",
-    collectionMethod: "SAVED_SEARCH_URL",
-    allowedFrequency: "Manual check",
-    parserType: "url_capture",
-    outputFields: ["title", "sourceUrl", "estimatedValue"],
-    riskNotes: "Saved search URL for manual review. No scraping or bots.",
-    enabled: true,
-  },
-  {
-    id: "blocked-scraper-example",
-    name: "Generic Web Scraper",
-    category: "FREEBIES",
-    collectionMethod: "SCRAPING",
-    allowedFrequency: "N/A",
-    parserType: "none",
-    outputFields: [],
-    riskNotes: "BLOCKED — scraping without explicit permission is not allowed.",
-    enabled: false,
-  },
-];
+    riskNotes: def.compliance.reviewNotes ?? def.description,
+    enabled: def.status === "ACTIVE" || def.status === "MANUAL_ONLY",
+    termsUrl: def.compliance.termsUrl ?? undefined,
+    complianceStatus: def.compliance.status,
+    definitionStatus: def.status,
+  };
+}
+
+function canonicalToLegacyCollectionMethod(method: string): CollectionMethod {
+  const map: Record<string, CollectionMethod> = {
+    OFFICIAL_API: "OFFICIAL_API",
+    PUBLIC_DATASET: "GOVERNMENT_DATASET",
+    RSS_FEED: "RSS_FEED",
+    USER_UPLOAD: "CSV_DOWNLOAD",
+    USER_PASTE: "BROWSER_PASTE",
+    MANUAL_FORM: "MANUAL",
+    SAVED_URL_REVIEW: "SAVED_SEARCH_URL",
+    USER_AUTHORIZED_IMPORT: "MANUAL_IMPORT",
+    PUBLIC_WEB_FETCH_ALLOWED: "OFFICIAL_API",
+    PROHIBITED: "SCRAPING",
+  };
+  return map[method] ?? "MANUAL_IMPORT";
+}
+
+export const SOURCE_CONNECTORS: SourceConnector[] = listConnectorDefinitions()
+  .filter((d) => d.legacySourceId || d.key.startsWith("manual.") || d.key.startsWith("source.") || d.key === "blocked.web.scraper")
+  .map(toSourceConnector);
 
 export function getConnector(id: string): SourceConnector | undefined {
-  return SOURCE_CONNECTORS.find((c) => c.id === id);
+  const canonical = getCanonical(id);
+  return canonical ? toSourceConnector(canonical) : SOURCE_CONNECTORS.find((c) => c.id === id);
 }
 
 export function getEnabledConnectors(): SourceConnector[] {
@@ -138,8 +100,8 @@ export function getEnabledConnectors(): SourceConnector[] {
 }
 
 export function isCollectionMethodAllowed(method: CollectionMethod): boolean {
-  if (method === "SCRAPING") return false;
-  return true;
+  const canonical = legacyCollectionMethodToCanonical(method);
+  return canonical !== "PROHIBITED";
 }
 
 export function getConnectorsByCategory(category: OpportunityCategory): SourceConnector[] {

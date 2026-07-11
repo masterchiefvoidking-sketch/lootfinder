@@ -59,7 +59,7 @@ export default async function IntegrationsPage() {
         <span className="text-muted-foreground">·</span>
         <Link href="/integrations/import" className="text-primary hover:underline">File Import →</Link>
         <span className="text-muted-foreground">·</span>
-        <Link href="/sources/connectors" className="text-primary hover:underline">Source Connectors →</Link>
+        <Link href="/connectors" className="text-primary hover:underline">Connectors →</Link>
       </div>
 
       {hub.connectors.length > 0 && (

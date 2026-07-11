@@ -34,7 +34,15 @@ import {
   type ConnectorDefinition,
   type SyncResult,
   type HealthMetrics,
+  getCanonicalConnectorDefinition,
+  assertConnectorExecutionAllowed,
+  ConnectorComplianceError,
+  listConnectorDefinitions,
 } from "@/lib/connectors";
+import {
+  createConnectorInstallation,
+  executeConnector,
+} from "@/lib/connectors/service";
 
 async function getProfileId(userId: string, profileId?: string | null): Promise<string | null> {
   if (profileId) {
@@ -95,9 +103,10 @@ export async function getIntegrationHubDashboard(userId: string, profileId?: str
     }),
   ]);
 
-  const registry = CONNECTOR_REGISTRY;
-  const connectedIds = new Set(connectors.map((c) => c.registryId));
-  const available = registry.filter((r) => !connectedIds.has(r.registryId));
+  const registry = listConnectorDefinitions();
+  const legacyRegistry = CONNECTOR_REGISTRY;
+  const connectedIds = new Set(connectors.map((c) => c.registryId || c.connectorKey));
+  const available = legacyRegistry.filter((r) => !connectedIds.has(r.registryId));
 
   const activeCount = connectors.filter((c) => c.status === "ACTIVE").length;
   const errorCount = connectors.filter((c) => c.status === "ERROR").length;
@@ -119,7 +128,7 @@ export async function getIntegrationHubDashboard(userId: string, profileId?: str
       errors: errorCount,
       available: available.length,
       avgHealth,
-      registryTotal: registry.length,
+      registryTotal: legacyRegistry.length,
     },
     disclaimer: HUB_DISCLAIMER,
     categoryLabels: CATEGORY_LABELS,
@@ -136,6 +145,14 @@ export async function connectIntegration(
     apiKey?: string;
   } = {},
 ) {
+  const canonical = getCanonicalConnectorDefinition(registryId);
+  if (canonical) {
+    return createConnectorInstallation(userId, canonical.key, {
+      profileId: options.profileId,
+      configuration: options.config,
+    });
+  }
+
   const def = getConnectorDefinition(registryId);
   if (!def) throw new Error(`Unknown connector: ${registryId}`);
 
@@ -344,6 +361,45 @@ export async function runConnectorSync(
   userId: string,
   syncType: "manual" | "scheduled" | "incremental" = "manual",
 ): Promise<{ sync: Awaited<ReturnType<typeof prisma.connectorSync.create>>; result: SyncResult }> {
+  const installation = await prisma.connector.findFirst({ where: { id: connectorId, userId } });
+  if (!installation) forbidden();
+
+  const canonical = getCanonicalConnectorDefinition(installation.connectorKey || installation.registryId);
+  if (canonical) {
+    try {
+      assertConnectorExecutionAllowed({
+        connectorDefinition: canonical,
+        executionType: syncType === "scheduled" ? "SCHEDULED_SYNC" : "MANUAL_SYNC",
+        collectionMethod: canonical.collectionMethods[0] ?? "USER_UPLOAD",
+        actor: { userId },
+      });
+    } catch (err) {
+      if (err instanceof ConnectorComplianceError) {
+        throw new Error(err.message);
+      }
+      throw err;
+    }
+
+    if (canonical.status === "MOCK" || canonical.status === "DISABLED") {
+      await executeConnector(userId, connectorId, { executionType: "MANUAL_SYNC" });
+      const sync = await prisma.connectorSync.create({
+        data: {
+          connectorId,
+          status: canonical.status === "MOCK" ? "COMPLETED" : "FAILED",
+          syncType,
+          recordsFound: 0,
+          recordsImported: 0,
+          errorMessage: canonical.status === "MOCK" ? "Mock — no live data" : "Connector disabled",
+          completedAt: new Date(),
+        },
+      });
+      return {
+        sync,
+        result: buildSyncResult(0, 0, 0, 0, 0, 0, Date.now()),
+      };
+    }
+  }
+
   const startMs = Date.now();
   const connector = await prisma.connector.findFirst({
     where: { id: connectorId, userId },

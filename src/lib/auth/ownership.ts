@@ -64,6 +64,15 @@ export async function assertConnectorOwned(userId: string, connectorId: string) 
   return connector;
 }
 
+export async function assertConnectorExecutionOwned(userId: string, executionId: string) {
+  const execution = await prisma.connectorExecution.findFirst({
+    where: { id: executionId, userId },
+    select: { id: true },
+  });
+  if (!execution) await deny(userId, "connector_execution.access", "ConnectorExecution", executionId);
+  return execution;
+}
+
 export async function assertImportDraftOwned(userId: string, draftId: string) {
   const draft = await prisma.importDraft.findFirst({
     where: { id: draftId, userId },
