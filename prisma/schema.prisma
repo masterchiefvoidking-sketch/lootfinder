@@ -47,6 +47,7 @@ model User {
   vendorPromotions     VendorPromotion[]
   opportunityBundles   OpportunityBundle[]
   fieldCaptures        FieldCapture[]
+  fieldSyncConflicts   FieldSyncConflict[]
   businessCalendarEntries BusinessCalendarEntry[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -4720,22 +4721,62 @@ model BusinessPlaybook {
 }
 
 model FieldCapture {
-  id            String           @id @default(cuid())
-  userId        String
-  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  profileId     String?
-  profile       UserProfile?     @relation(fields: [profileId], references: [id], onDelete: SetNull)
-  captureType   FieldCaptureType @default(OTHER)
-  title         String
-  notes         String           @default("")
-  metadataJson  String           @default("{}")
-  opportunityId String?
-  projectId     String?
-  syncedAt      DateTime?
-  createdAt     DateTime         @default(now())
+  id               String           @id @default(cuid())
+  userId           String
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profileId        String?
+  profile          UserProfile?     @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  captureType      FieldCaptureType @default(OTHER)
+  title            String
+  notes            String           @default("")
+  metadataJson     String           @default("{}")
+  ocrText          String           @default("")
+  opportunityId    String?
+  projectId        String?
+  clientMutationId String?          @unique
+  syncStatus       FieldSyncStatus  @default(SYNCED)
+  localVersion     Int              @default(1)
+  syncedAt         DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @default(now()) @updatedAt
+  syncConflicts    FieldSyncConflict[]
 
   @@index([userId, createdAt])
   @@index([captureType])
+  @@index([userId, syncStatus])
+}
+
+enum FieldSyncStatus {
+  PENDING
+  SYNCED
+  CONFLICT
+  FAILED
+}
+
+enum FieldConflictResolution {
+  PENDING
+  KEEP_LOCAL
+  KEEP_SERVER
+  MERGE
+}
+
+model FieldSyncConflict {
+  id               String                  @id @default(cuid())
+  userId           String
+  user             User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientMutationId String
+  fieldCaptureId   String?
+  fieldCapture     FieldCapture?           @relation(fields: [fieldCaptureId], references: [id], onDelete: SetNull)
+  localPayload     String                  @default("{}")
+  serverPayload    String                  @default("{}")
+  resolution       FieldConflictResolution @default(PENDING)
+  resolvedPayload  String                  @default("{}")
+  explanation      String                  @default("")
+  createdAt        DateTime                @default(now())
+  resolvedAt       DateTime?
+
+  @@index([userId, resolution])
+  @@index([clientMutationId])
 }
 
 model BusinessCalendarEntry {

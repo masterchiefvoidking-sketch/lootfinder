@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Bot, Send, Loader2 } from "lucide-react";
+import { Bot, Send, Loader2, Mic } from "lucide-react";
+import { isSpeechRecognitionSupported, transcribeFromSpeechRecognition } from "@/lib/mobile/client/voice";
 import { askLootLordAction } from "@/app/copilot/actions";
 import type { CopilotResponse } from "@/lib/copilot/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -142,7 +143,22 @@ export function CopilotPanel({ opportunityId, projectId }: { opportunityId?: str
             disabled={loading}
             aria-label="Ask LootLord"
           />
-          <Button type="submit" size="sm" disabled={loading || !input.trim()}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={loading || !isSpeechRecognitionSupported()}
+            aria-label="Voice input"
+            className="min-h-[44px] min-w-[44px]"
+            onClick={() => {
+              void transcribeFromSpeechRecognition()
+                .then((text) => setInput((prev) => (prev ? `${prev} ${text}` : text)))
+                .catch(() => setInput((prev) => prev));
+            }}
+          >
+            <Mic className="h-4 w-4" />
+          </Button>
+          <Button type="submit" size="sm" disabled={loading || !input.trim()} className="min-h-[44px] min-w-[44px]">
             <Send className="h-4 w-4" />
           </Button>
         </form>

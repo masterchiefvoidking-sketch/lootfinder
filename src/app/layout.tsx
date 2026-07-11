@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { CommandCenterShell } from "@/components/layout/command-center-shell";
 import { AuthSessionProvider } from "@/components/auth/session-provider";
 import { AppUxProviders } from "@/components/ux/app-providers";
+import { ServiceWorkerRegister } from "@/components/mobile/service-worker-register";
 import { SkipLink } from "@/components/ux/skip-link";
 import "./globals.css";
 
@@ -19,6 +20,14 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "LootFinder — Personal Opportunity Scout",
   description: "Find legal, low-effort value across grants, deals, rebates, and more.",
+  manifest: "/manifest.json",
+  appleWebApp: { capable: true, title: "LootFinder" },
+};
+
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
 };
 
 export default function RootLayout({
@@ -32,6 +41,7 @@ export default function RootLayout({
         <SkipLink />
         <AuthSessionProvider>
           <AppUxProviders>
+            <ServiceWorkerRegister />
             <CommandCenterShell>{children}</CommandCenterShell>
           </AppUxProviders>
         </AuthSessionProvider>

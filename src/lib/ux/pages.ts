@@ -18,6 +18,7 @@ import {
   Store,
   Target,
   HardHat,
+  Smartphone,
 } from "lucide-react";
 
 export interface AppPageEntry {
@@ -43,6 +44,7 @@ export const APP_PAGES: AppPageEntry[] = [
   { href: "/projects", label: "Projects", description: "Project planner", icon: FolderKanban, keywords: ["tasks"], group: "Projects" },
   { href: "/funding", label: "Funding", description: "Funding stack planner", icon: Layers, keywords: ["grants", "finance"], group: "Projects" },
   { href: "/wealth", label: "Wealth Dashboard", description: "Financial value and ROI tracking", icon: Target, keywords: ["money", "roi", "savings"], group: "Finance" },
+  { href: "/field", label: "Field Operations", description: "Mobile field dashboard, capture, and offline sync", icon: Smartphone, keywords: ["mobile", "offline", "capture", "field"], group: "Core" },
   { href: "/business", label: "Business Wealth", description: "Contractor and construction opportunity OS", icon: HardHat, keywords: ["contractor", "construction", "rebates", "bids", "grants"], group: "Finance" },
   { href: "/marketplace", label: "Marketplace", description: "Deals and purchases", icon: Store, keywords: ["deals"], group: "Marketplace" },
   { href: "/verification", label: "Verification", description: "Trust and evidence", icon: Shield, keywords: ["trust"], group: "Trust" },
@@ -60,6 +62,7 @@ export const COMMAND_ACTIONS = [
   { id: "create-search", label: "Create saved search", href: "/searches", icon: Bookmark },
   { id: "open-connectors", label: "Open connectors", href: "/connectors", icon: Plug },
   { id: "run-automation", label: "View automations", href: "/automations", icon: Bot },
+  { id: "open-field", label: "Field operations", href: "/field", icon: Smartphone },
   { id: "open-business", label: "Business wealth dashboard", href: "/business", icon: HardHat },
   { id: "go-home", label: "Go to Command Center", href: "/", icon: Home },
 ];

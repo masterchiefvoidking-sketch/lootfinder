@@ -75,7 +75,8 @@ const PATTERNS: Array<{ intent: CopilotIntent; patterns: RegExp[]; extract?: (m:
   {
     intent: "business_wealth_advisor",
     patterns: [
-      /what should (?:i|my|we) (?:bid|apply)/i,
+      /what should .+ apply/i,
+      /what should .+ bid/i,
       /which rebates apply/i,
       /what funding am i missing/i,
       /which suppliers have promotions/i,

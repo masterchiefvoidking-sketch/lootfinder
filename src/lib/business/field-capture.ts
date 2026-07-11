@@ -10,11 +10,14 @@ export async function createFieldCapture(
     captureType: FieldCaptureType;
     title: string;
     notes?: string;
+    ocrText?: string;
     metadata?: Record<string, unknown>;
     opportunityId?: string;
     projectId?: string;
     profileId?: string | null;
     createOpportunity?: boolean;
+    clientMutationId?: string;
+    localVersion?: number;
   },
 ) {
   const { profileId } = await requireProfileScope(data.profileId);
@@ -42,9 +45,13 @@ export async function createFieldCapture(
       captureType: data.captureType,
       title: data.title,
       notes: data.notes ?? "",
+      ocrText: data.ocrText ?? "",
       metadataJson: JSON.stringify(data.metadata ?? {}),
       opportunityId,
       projectId: data.projectId,
+      clientMutationId: data.clientMutationId,
+      syncStatus: data.clientMutationId ? "SYNCED" : "SYNCED",
+      localVersion: data.localVersion ?? 1,
       syncedAt: new Date(),
     },
   });
