@@ -1,3 +1,4 @@
+import { resolveUserId } from "@/lib/auth/scoping";
 import {
   getAllProfiles,
   getProfileById,
@@ -48,11 +49,12 @@ export default async function ProfilePage({
 }: {
   searchParams: Promise<{ id?: string }>;
 }) {
-  await seedDefaultProfilesIfEmpty();
+  const userId = await resolveUserId();
+  await seedDefaultProfilesIfEmpty(userId);
   const { id } = await searchParams;
-  const profiles = await getAllProfiles();
-  const active = await getActiveProfile();
-  const selected = id ? await getProfileById(id) : active ?? profiles[0];
+  const profiles = await getAllProfiles(userId);
+  const active = await getActiveProfile(userId);
+  const selected = id ? await getProfileById(id, userId) : active ?? profiles[0];
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 space-y-6">

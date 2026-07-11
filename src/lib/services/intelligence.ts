@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { resolveUserId } from "@/lib/auth/scoping";
 import type {
   FeedbackRating,
   GoalType,
@@ -37,27 +38,30 @@ import { DEFAULT_GOAL_TARGETS } from "@/lib/intelligence/goals";
 import { CATEGORY_LABELS } from "@/lib/constants";
 
 async function ensureDefaults() {
+  const userId = await resolveUserId();
   const [settings, prefs] = await Promise.all([
-    prisma.intelligenceSettings.findUnique({ where: { id: "default" } }),
-    prisma.learnedPreferences.findUnique({ where: { id: "default" } }),
+    prisma.intelligenceSettings.findUnique({ where: { userId } }),
+    prisma.learnedPreferences.findUnique({ where: { userId } }),
   ]);
   if (!settings) {
-    await prisma.intelligenceSettings.create({ data: { id: "default" } });
+    await prisma.intelligenceSettings.create({ data: { userId } });
   }
   if (!prefs) {
-    await prisma.learnedPreferences.create({ data: { id: "default" } });
+    await prisma.learnedPreferences.create({ data: { userId } });
   }
 }
 
 export async function getIntelligenceSettings(): Promise<IntelligenceSettingsData> {
   await ensureDefaults();
-  const row = await prisma.intelligenceSettings.findUniqueOrThrow({ where: { id: "default" } });
+  const userId = await resolveUserId();
+  const row = await prisma.intelligenceSettings.findUniqueOrThrow({ where: { userId } });
   return parseSettingsFromDb(row);
 }
 
 export async function getLearnedPreferences(): Promise<LearnedPreferencesData> {
   await ensureDefaults();
-  const row = await prisma.learnedPreferences.findUniqueOrThrow({ where: { id: "default" } });
+  const userId = await resolveUserId();
+  const row = await prisma.learnedPreferences.findUniqueOrThrow({ where: { userId } });
   return parsePreferencesFromDb(row);
 }
 
@@ -65,18 +69,20 @@ export async function updateIntelligenceSettings(
   updates: Partial<IntelligenceSettingsData>
 ): Promise<IntelligenceSettingsData> {
   await ensureDefaults();
+  const userId = await resolveUserId();
   const current = await getIntelligenceSettings();
   const merged = { ...current, ...updates };
   await prisma.intelligenceSettings.update({
-    where: { id: "default" },
+    where: { userId },
     data: settingsToDb(merged),
   });
   return merged;
 }
 
 async function savePreferences(prefs: LearnedPreferencesData) {
+  const userId = await resolveUserId();
   await prisma.learnedPreferences.update({
-    where: { id: "default" },
+    where: { userId },
     data: preferencesToDb(prefs),
   });
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { resolveUserId } from "@/lib/auth/scoping";
 import { getConnectorDetail, getConnectorHealth } from "@/lib/services/connectors";
 import { PERMISSION_LABELS, CATEGORY_LABELS } from "@/lib/connectors";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,13 +17,14 @@ export default async function ConnectorDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const userId = await resolveUserId();
 
   let connector;
   let health;
   try {
     [connector, health] = await Promise.all([
-      getConnectorDetail(id),
-      getConnectorHealth(id),
+      getConnectorDetail(id, userId),
+      getConnectorHealth(id, userId),
     ]);
   } catch {
     notFound();

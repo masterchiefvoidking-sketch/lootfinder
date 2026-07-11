@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { resolveUserId } from "@/lib/auth/scoping";
 import { getActivityLog } from "@/lib/services/connectors";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -7,7 +8,8 @@ import { Activity, ArrowLeft } from "lucide-react";
 export const dynamic = "force-dynamic";
 
 export default async function ActivityPage() {
-  const activities = await getActivityLog(100);
+  const userId = await resolveUserId();
+  const activities = await getActivityLog(userId, 100);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 space-y-6">

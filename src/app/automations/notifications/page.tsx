@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { resolveUserId } from "@/lib/auth/scoping";
 import { getNotifications } from "@/lib/services/automation";
 import { AutomationNav } from "@/components/automation/automation-nav";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,7 +10,8 @@ import { MarkNotificationReadButton } from "@/components/automation/mark-notific
 export const dynamic = "force-dynamic";
 
 export default async function NotificationsPage() {
-  const notifications = await getNotifications();
+  const userId = await resolveUserId();
+  const notifications = await getNotifications(userId);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 space-y-6">

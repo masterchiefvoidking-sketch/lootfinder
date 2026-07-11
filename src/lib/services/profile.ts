@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { parseJsonArray, stringifyJsonArray } from "@/lib/utils";
+import { resolveUserId, forbidden } from "@/lib/auth/scoping";
 import type { ProfileFormData } from "@/lib/validations";
 import type { ProfileForMatching } from "@/lib/matching";
 import type { OpportunityCategory, ProfileType } from "@/generated/prisma/client";
@@ -164,64 +165,80 @@ function formToDbPayload(data: ProfileFormData) {
   };
 }
 
-export async function getAllProfiles() {
-  return prisma.userProfile.findMany({ orderBy: [{ isActive: "desc" }, { name: "asc" }] });
+export async function getAllProfiles(userId: string) {
+  return prisma.userProfile.findMany({
+    where: { userId },
+    orderBy: [{ isActive: "desc" }, { name: "asc" }],
+  });
 }
 
-export async function getActiveProfile() {
-  return prisma.userProfile.findFirst({ where: { isActive: true } });
+export async function getActiveProfile(userId: string) {
+  return prisma.userProfile.findFirst({ where: { userId, isActive: true } });
 }
 
-export async function getActiveProfileForMatching(): Promise<ProfileForMatching | undefined> {
-  const profile = await getActiveProfile();
+export async function getActiveProfileForMatching(
+  userId?: string,
+): Promise<ProfileForMatching | undefined> {
+  const uid = userId ?? (await resolveUserId());
+  const profile = await getActiveProfile(uid);
   if (!profile) return undefined;
   return profileToMatchingInput(profile);
 }
 
-export async function getProfileById(id: string) {
-  return prisma.userProfile.findUnique({ where: { id } });
+export async function getProfileById(id: string, userId: string) {
+  const profile = await prisma.userProfile.findFirst({ where: { id, userId } });
+  return profile;
 }
 
-export async function setActiveProfile(id: string) {
+export async function setActiveProfile(id: string, userId: string) {
+  const profile = await prisma.userProfile.findFirst({ where: { id, userId } });
+  if (!profile) forbidden();
+
   await prisma.$transaction([
-    prisma.userProfile.updateMany({ data: { isActive: false } }),
+    prisma.userProfile.updateMany({ where: { userId }, data: { isActive: false } }),
     prisma.userProfile.update({ where: { id }, data: { isActive: true } }),
   ]);
-  return getProfileById(id);
+  return getProfileById(id, userId);
 }
 
-export async function createProfile(data: ProfileFormData, setActive = false) {
+export async function createProfile(data: ProfileFormData, userId: string, setActive = false) {
   const payload = formToDbPayload(data);
   if (setActive) {
-    await prisma.userProfile.updateMany({ data: { isActive: false } });
+    await prisma.userProfile.updateMany({ where: { userId }, data: { isActive: false } });
   }
   return prisma.userProfile.create({
-    data: { ...payload, isActive: setActive },
+    data: { ...payload, userId, isActive: setActive },
   });
 }
 
-export async function updateProfile(id: string, data: ProfileFormData) {
+export async function updateProfile(id: string, data: ProfileFormData, userId: string) {
+  const existing = await prisma.userProfile.findFirst({ where: { id, userId } });
+  if (!existing) forbidden();
+
   return prisma.userProfile.update({
     where: { id },
     data: formToDbPayload(data),
   });
 }
 
-export async function deleteProfile(id: string) {
-  const profile = await getProfileById(id);
+export async function deleteProfile(id: string, userId: string) {
+  const profile = await getProfileById(id, userId);
   if (!profile) return null;
   const wasActive = profile.isActive;
   await prisma.userProfile.delete({ where: { id } });
   if (wasActive) {
-    const next = await prisma.userProfile.findFirst({ orderBy: { createdAt: "asc" } });
-    if (next) await setActiveProfile(next.id);
+    const next = await prisma.userProfile.findFirst({
+      where: { userId },
+      orderBy: { createdAt: "asc" },
+    });
+    if (next) await setActiveProfile(next.id, userId);
   }
   return profile;
 }
 
-export async function seedDefaultProfilesIfEmpty() {
-  const count = await prisma.userProfile.count();
-  if (count > 0) return getAllProfiles();
+export async function seedDefaultProfilesIfEmpty(userId: string) {
+  const count = await prisma.userProfile.count({ where: { userId } });
+  if (count > 0) return getAllProfiles(userId);
 
   const created = [];
   for (let i = 0; i < DEFAULT_PROFILE_TEMPLATES.length; i++) {
@@ -233,20 +250,21 @@ export async function seedDefaultProfilesIfEmpty() {
         location: i === 1 ? "Austin, Texas" : "",
         ...template.defaults,
       } as ProfileFormData,
-      i === 1
+      userId,
+      i === 1,
     );
     created.push(profile);
   }
   return created;
 }
 
-export async function upsertProfile(data: ProfileFormData, profileId?: string) {
+export async function upsertProfile(data: ProfileFormData, userId: string, profileId?: string) {
   if (profileId) {
-    return updateProfile(profileId, data);
+    return updateProfile(profileId, data, userId);
   }
-  const existing = await prisma.userProfile.findFirst();
+  const existing = await prisma.userProfile.findFirst({ where: { userId } });
   if (existing) {
-    return updateProfile(existing.id, data);
+    return updateProfile(existing.id, data, userId);
   }
-  return createProfile(data, true);
+  return createProfile(data, userId, true);
 }

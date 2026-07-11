@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { resolveUserId } from "@/lib/auth/scoping";
 import { getImportQueueStats } from "@/lib/services/import-queue";
 import { SOURCE_CONNECTORS, getEnabledConnectors } from "@/lib/sources/connectors/registry";
 import {
@@ -62,8 +63,9 @@ const INTAKE_METHODS = [
 ];
 
 export default async function SourcesPage() {
+  const userId = await resolveUserId();
   const [stats, enabledConnectors] = await Promise.all([
-    getImportQueueStats(),
+    getImportQueueStats(userId),
     Promise.resolve(getEnabledConnectors()),
   ]);
 

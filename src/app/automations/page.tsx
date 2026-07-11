@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import Link from "next/link";
+import { resolveUserId } from "@/lib/auth/scoping";
 import { getAutomationDashboard } from "@/lib/services/automation";
 import { AutomationNav } from "@/components/automation/automation-nav";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,7 +11,8 @@ import { RunAutomationButton } from "@/components/automation/run-automation-butt
 export const dynamic = "force-dynamic";
 
 export default async function AutomationsPage() {
-  const dashboard = await getAutomationDashboard();
+  const userId = await resolveUserId();
+  const dashboard = await getAutomationDashboard(userId);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 space-y-6">

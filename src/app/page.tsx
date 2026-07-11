@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { resolveUserId } from "@/lib/auth/scoping";
 import { getExecutiveDashboard } from "@/lib/services/ecc";
 import { getActiveProfile } from "@/lib/services/profile";
 import { EccDashboard, EccSearchBar } from "@/components/ecc/ecc-dashboard";
@@ -9,9 +10,10 @@ import { User, Bell, LayoutDashboard } from "lucide-react";
 export const dynamic = "force-dynamic";
 
 export default async function ExecutiveCommandCenterPage() {
+  const userId = await resolveUserId();
   const [data, activeProfile] = await Promise.all([
     getExecutiveDashboard(),
-    getActiveProfile(),
+    getActiveProfile(userId),
   ]);
 
   return (

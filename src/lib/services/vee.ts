@@ -139,13 +139,17 @@ async function computeSourceConfidenceForSource(sourceId: string) {
   return result;
 }
 
-function secondarySourceValues(opp: {
-  title: string;
-  estimatedValue: number;
-  eligibility: string;
-  deadline?: Date | null;
-  source?: { name: string } | null;
-}): Array<{ field: string; label: string; values: Array<{ sourceName: string; value: string; confidence: number }> }> {
+function secondarySourceValues(
+  opp: {
+    title: string;
+    estimatedValue: number;
+    eligibility: string;
+    deadline?: Date | null;
+    source?: { name: string } | null;
+  },
+  synthetic = false,
+): Array<{ field: string; label: string; values: Array<{ sourceName: string; value: string; confidence: number }> }> {
+  if (!synthetic) return [];
   const altName = "Community listing";
   const fields: Array<{ field: string; label: string; values: Array<{ sourceName: string; value: string; confidence: number }> }> = [];
 
@@ -201,7 +205,11 @@ export async function verifyOpportunity(opportunityId: string) {
     }
   }
 
-  const conflictInputs = secondarySourceValues(opp);
+  const conflictInputs: Array<{
+    field: string;
+    label: string;
+    values: Array<{ sourceName: string; value: string; confidence: number }>;
+  }> = [];
   const detectedConflicts = detectAllConflicts(conflictInputs);
   const hasConflicts = detectedConflicts.length > 0;
 
@@ -593,8 +601,6 @@ export async function getPendingFeedback() {
 }
 
 export async function getVerificationDashboard(): Promise<VerificationDashboard> {
-  await seedVeeData();
-
   const [
     totalVerified,
     pendingVerification,
@@ -669,6 +675,22 @@ export async function seedVeeData() {
 
   for (const opp of opps) {
     await verifyOpportunity(opp.id);
+
+    const syntheticConflicts = detectAllConflicts(secondarySourceValues(opp, true));
+    for (const conflict of syntheticConflicts) {
+      await prisma.conflictRecord.create({
+        data: {
+          opportunityId: opp.id,
+          field: conflict.field,
+          label: conflict.label,
+          sourceAName: conflict.sourceAName,
+          sourceAValue: conflict.sourceAValue,
+          sourceBName: conflict.sourceBName,
+          sourceBValue: conflict.sourceBValue,
+          recommendation: "Synthetic demo data — not real conflicting evidence.",
+        },
+      });
+    }
 
     if (opp.sourceUrl) {
       await prisma.evidenceAttachment.create({

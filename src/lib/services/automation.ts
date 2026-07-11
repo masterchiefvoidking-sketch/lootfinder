@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { forbidden } from "@/lib/auth/scoping";
 import type {
   AutomationActionType,
   AutomationRuleTrigger,
@@ -35,22 +36,22 @@ import { opportunityToScoringInput } from "@/lib/actions/plan";
 import { getActiveProfileForMatching } from "./profile";
 import { recordTimelineEvent } from "./timeline";
 
-async function ensureAutomationDefaults() {
-  const settings = await prisma.automationSettings.findUnique({ where: { id: "default" } });
+async function ensureAutomationDefaults(userId: string) {
+  const settings = await prisma.automationSettings.findUnique({ where: { userId } });
   if (!settings) {
-    await prisma.automationSettings.create({ data: { id: "default" } });
+    await prisma.automationSettings.create({ data: { userId } });
   }
-  const ruleCount = await prisma.automationRule.count();
+  const ruleCount = await prisma.automationRule.count({ where: { userId } });
   if (ruleCount === 0) {
     for (const rule of DEFAULT_RULES) {
-      await prisma.automationRule.create({ data: rule });
+      await prisma.automationRule.create({ data: { ...rule, userId } });
     }
   }
 }
 
-export async function getAutomationSettings() {
-  await ensureAutomationDefaults();
-  const row = await prisma.automationSettings.findUniqueOrThrow({ where: { id: "default" } });
+export async function getAutomationSettings(userId: string) {
+  await ensureAutomationDefaults(userId);
+  const row = await prisma.automationSettings.findUniqueOrThrow({ where: { userId } });
   let deadlineReminderDays = [7, 3, 1, 0];
   try {
     deadlineReminderDays = JSON.parse(row.deadlineReminderDays);
@@ -65,19 +66,21 @@ export async function getAutomationSettings() {
   };
 }
 
-export async function updateAutomationSettings(updates: {
+export async function updateAutomationSettings(
+  userId: string,
+  updates: {
   automationEnabled?: boolean;
   deadlineReminderDays?: number[];
   notificationCooldownMin?: number;
   suppressDuplicates?: boolean;
 }) {
-  await ensureAutomationDefaults();
+  await ensureAutomationDefaults(userId);
   const data: Record<string, unknown> = {};
   if (updates.automationEnabled != null) data.automationEnabled = updates.automationEnabled;
   if (updates.deadlineReminderDays) data.deadlineReminderDays = JSON.stringify(updates.deadlineReminderDays);
   if (updates.notificationCooldownMin != null) data.notificationCooldownMin = updates.notificationCooldownMin;
   if (updates.suppressDuplicates != null) data.suppressDuplicates = updates.suppressDuplicates;
-  return prisma.automationSettings.update({ where: { id: "default" }, data });
+  return prisma.automationSettings.update({ where: { userId }, data });
 }
 
 async function logAutomationEvent(
@@ -150,12 +153,17 @@ function opportunityToRulesInput(opp: {
   };
 }
 
-export async function getAutomationRules(): Promise<AutomationRuleDef[]> {
-  await ensureAutomationDefaults();
-  return prisma.automationRule.findMany({ orderBy: [{ priority: "desc" }, { createdAt: "asc" }] });
+export async function getAutomationRules(userId: string): Promise<AutomationRuleDef[]> {
+  await ensureAutomationDefaults(userId);
+  return prisma.automationRule.findMany({
+    where: { userId },
+    orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
+  });
 }
 
-export async function createAutomationRule(data: {
+export async function createAutomationRule(
+  userId: string,
+  data: {
   name: string;
   description?: string;
   trigger: AutomationRuleTrigger;
@@ -166,6 +174,7 @@ export async function createAutomationRule(data: {
 }) {
   return prisma.automationRule.create({
     data: {
+      userId,
       name: data.name,
       description: data.description ?? "",
       trigger: data.trigger,
@@ -177,18 +186,23 @@ export async function createAutomationRule(data: {
   });
 }
 
-export async function toggleAutomationRule(id: string, isActive: boolean) {
+export async function toggleAutomationRule(id: string, isActive: boolean, userId: string) {
+  const rule = await prisma.automationRule.findFirst({ where: { id, userId } });
+  if (!rule) forbidden();
   return prisma.automationRule.update({ where: { id }, data: { isActive } });
 }
 
-export async function deleteAutomationRule(id: string) {
+export async function deleteAutomationRule(id: string, userId: string) {
+  const rule = await prisma.automationRule.findFirst({ where: { id, userId } });
+  if (!rule) forbidden();
   return prisma.automationRule.delete({ where: { id } });
 }
 
 async function executeRuleAction(
   rule: RuleEvaluationResult & { ruleId: string },
   opp: OpportunityForRules,
-  runId?: string
+  userId: string,
+  runId?: string,
 ): Promise<AutomationEventRecord> {
   const safety = validateAutomationAction(rule.action);
   if (!safety.allowed) {
@@ -234,7 +248,7 @@ async function executeRuleAction(
       previousValue = opp.pipelineStage ?? "NEW";
       await prisma.savedLoot.upsert({
         where: { opportunityId: opp.id },
-        create: { opportunityId: opp.id, status: "INTERESTED" },
+        create: { opportunityId: opp.id, userId, status: "INTERESTED" },
         update: {},
       });
       newValue = "INTERESTED";
@@ -253,7 +267,7 @@ async function executeRuleAction(
       previousValue = opp.pipelineStage ?? "NEW";
       await prisma.savedLoot.upsert({
         where: { opportunityId: opp.id },
-        create: { opportunityId: opp.id, status: "ARCHIVED" },
+        create: { opportunityId: opp.id, userId, status: "ARCHIVED" },
         update: { status: "ARCHIVED" },
       });
       newValue = "ARCHIVED";
@@ -292,7 +306,7 @@ async function executeRuleAction(
     }
     case "NOTIFY": {
       const notifType = (rule.actionValue || "HIGH_VALUE_FOUND") as never;
-      await createSmartNotification(buildNotificationForOpportunity(opp, notifType));
+      await createSmartNotification(userId, buildNotificationForOpportunity(opp, notifType));
       newValue = notifType;
       break;
     }
@@ -325,16 +339,20 @@ async function executeRuleAction(
 
 type RuleEvaluationResult = Awaited<ReturnType<typeof evaluateAllRules>>[number];
 
-export async function runRulesForOpportunity(opportunityId: string, runId?: string) {
-  const settings = await getAutomationSettings();
+export async function runRulesForOpportunity(
+  opportunityId: string,
+  userId: string,
+  runId?: string,
+) {
+  const settings = await getAutomationSettings(userId);
   if (!settings.automationEnabled) return [];
 
   const [opp, rules] = await Promise.all([
-    prisma.opportunity.findUnique({
-      where: { id: opportunityId },
+    prisma.opportunity.findFirst({
+      where: { id: opportunityId, userId },
       include: { score: true, savedLoot: true, source: true },
     }),
-    getAutomationRules(),
+    getAutomationRules(userId),
   ]);
   if (!opp) return [];
 
@@ -342,24 +360,27 @@ export async function runRulesForOpportunity(opportunityId: string, runId?: stri
   const matched = evaluateAllRules(rules, input);
   const results = [];
   for (const rule of matched) {
-    results.push(await executeRuleAction(rule, input, runId));
+    results.push(await executeRuleAction(rule, input, userId, runId));
   }
   return results;
 }
 
-export async function runAllAutomationRules() {
-  const settings = await getAutomationSettings();
+export async function runAllAutomationRules(userId: string) {
+  const settings = await getAutomationSettings(userId);
   if (!settings.automationEnabled) return { processed: 0, events: 0 };
 
   const run = await startAutomationRun("Rule Engine", "scheduled");
   const opportunities = await prisma.opportunity.findMany({
     include: { score: true, savedLoot: true, source: true },
-    where: { savedLoot: { status: { notIn: ["ARCHIVED", "WON", "LOST"] } } },
+    where: {
+      userId,
+      savedLoot: { status: { notIn: ["ARCHIVED", "WON", "LOST"] } },
+    },
   });
 
   let eventCount = 0;
   for (const opp of opportunities) {
-    const events = await runRulesForOpportunity(opp.id, run.id);
+    const events = await runRulesForOpportunity(opp.id, userId, run.id);
     eventCount += events.length;
   }
 
@@ -372,11 +393,11 @@ export async function runAllAutomationRules() {
   return { processed: opportunities.length, events: eventCount, runId: run.id };
 }
 
-export async function scheduleDeadlineReminders(opportunityId: string) {
-  const settings = await getAutomationSettings();
+export async function scheduleDeadlineReminders(opportunityId: string, userId: string) {
+  const settings = await getAutomationSettings(userId);
   if (!settings.automationEnabled) return [];
 
-  const opp = await prisma.opportunity.findUnique({ where: { id: opportunityId } });
+  const opp = await prisma.opportunity.findFirst({ where: { id: opportunityId, userId } });
   if (!opp?.deadline) return [];
 
   const specs = generateDeadlineReminders(
@@ -428,17 +449,18 @@ export async function scheduleDeadlineReminders(opportunityId: string) {
 
 export async function refreshOpportunityScore(
   opportunityId: string,
+  userId: string,
   reason?: ScoreRefreshReason,
-  context?: Parameters<typeof detectRefreshReason>[0]
+  context?: Parameters<typeof detectRefreshReason>[0],
 ) {
-  const settings = await getAutomationSettings();
-  const opp = await prisma.opportunity.findUnique({
-    where: { id: opportunityId },
+  const settings = await getAutomationSettings(userId);
+  const opp = await prisma.opportunity.findFirst({
+    where: { id: opportunityId, userId },
     include: { score: true },
   });
   if (!opp) return null;
 
-  const profile = await getActiveProfileForMatching();
+  const profile = await getActiveProfileForMatching(userId);
   const previousScore = opp.score?.totalScore ?? 0;
   const breakdown = calculateLootScore(opportunityToScoringInput(opp), profile);
   const newScore = breakdown.totalScore;
@@ -505,7 +527,7 @@ export async function refreshOpportunityScore(
       const notify = shouldNotifyScoreChange(previousScore, newScore);
       if (notify.notify && notify.type) {
         const input = opportunityToRulesInput({ ...opp, score: { totalScore: newScore } });
-        await createSmartNotification(buildNotificationForOpportunity(input, notify.type));
+        await createSmartNotification(userId, buildNotificationForOpportunity(input, notify.type));
       }
     }
 
@@ -515,8 +537,12 @@ export async function refreshOpportunityScore(
   return { previousScore, newScore, reason: refreshReason };
 }
 
-export async function generateStageFollowUps(opportunityId: string, stage: PipelineStage) {
-  const settings = await getAutomationSettings();
+export async function generateStageFollowUps(
+  opportunityId: string,
+  stage: PipelineStage,
+  userId: string,
+) {
+  const settings = await getAutomationSettings(userId);
   if (!settings.automationEnabled) return [];
 
   const actions = getFollowUpsForStage(stage);
@@ -544,10 +570,13 @@ export async function generateStageFollowUps(opportunityId: string, stage: Pipel
   return actions;
 }
 
-export async function createSmartNotification(input: NotificationInput) {
-  const settings = await getAutomationSettings();
+export async function createSmartNotification(userId: string, input: NotificationInput) {
+  const settings = await getAutomationSettings(userId);
   const recent = await prisma.notification.findMany({
-    where: { createdAt: { gte: new Date(Date.now() - settings.notificationCooldownMin * 60 * 1000) } },
+    where: {
+      userId,
+      createdAt: { gte: new Date(Date.now() - settings.notificationCooldownMin * 60 * 1000) },
+    },
     select: { type: true, opportunityId: true, createdAt: true },
   });
 
@@ -575,6 +604,7 @@ export async function createSmartNotification(input: NotificationInput) {
 
   const notification = await prisma.notification.create({
     data: {
+      userId,
       type: input.type,
       title: input.title,
       message: input.message,
@@ -632,8 +662,8 @@ export async function getScheduledChecks() {
   });
 }
 
-export async function runDueScheduledChecks() {
-  const settings = await getAutomationSettings();
+export async function runDueScheduledChecks(userId: string) {
+  const settings = await getAutomationSettings(userId);
   if (!settings.automationEnabled) return [];
 
   const due = await prisma.scheduledCheck.findMany({
@@ -678,7 +708,7 @@ export async function runDueScheduledChecks() {
       data: { lastCheckedAt: new Date(), nextCheckAt: next },
     });
 
-    await createSmartNotification({
+    await createSmartNotification(userId, {
       type: "SOURCE_NEEDS_REVIEW",
       title: `Source check due: ${check.source.name}`,
       message: `Scheduled ${check.checkMethod} check completed. Review imported results manually.`,
@@ -758,17 +788,19 @@ export async function resolveApprovalRequest(
   return approval;
 }
 
-export async function getPendingApprovals() {
+export async function getPendingApprovals(userId: string) {
   return prisma.approvalRequest.findMany({
-    where: { status: "PENDING" },
+    where: { status: "PENDING", opportunity: { userId } },
     include: { opportunity: { include: { score: true } } },
     orderBy: { createdAt: "desc" },
   });
 }
 
-export async function getNotifications(unreadOnly = false) {
+export async function getNotifications(userId: string, unreadOnly = false) {
   return prisma.notification.findMany({
-    where: unreadOnly ? { isRead: false, isSuppressed: false } : { isSuppressed: false },
+    where: unreadOnly
+      ? { userId, isRead: false, isSuppressed: false }
+      : { userId, isSuppressed: false },
     include: { opportunity: { select: { id: true, title: true } } },
     orderBy: { createdAt: "desc" },
     take: 50,
@@ -807,7 +839,7 @@ export async function getScoreHistory(opportunityId?: string, limit = 30) {
   });
 }
 
-export async function getAutomationDashboard() {
+export async function getAutomationDashboard(userId: string) {
   const [
     settings,
     rules,
@@ -818,14 +850,19 @@ export async function getAutomationDashboard() {
     upcomingReminders,
     recentRuns,
   ] = await Promise.all([
-    getAutomationSettings(),
-    getAutomationRules(),
-    getPendingApprovals(),
-    getNotifications(true),
+    getAutomationSettings(userId),
+    getAutomationRules(userId),
+    getPendingApprovals(userId),
+    getNotifications(userId, true),
     getAutomationLogs(10),
     getScheduledChecks(),
     prisma.reminder.findMany({
-      where: { isCompleted: false, isAutomated: true, dueAt: { gte: new Date() } },
+      where: {
+        isCompleted: false,
+        isAutomated: true,
+        dueAt: { gte: new Date() },
+        opportunity: { userId },
+      },
       take: 5,
       orderBy: { dueAt: "asc" },
       include: { opportunity: { select: { title: true } } },
@@ -849,10 +886,10 @@ export async function getAutomationDashboard() {
   };
 }
 
-export async function runAutomationCycle() {
+export async function runAutomationCycle(userId: string) {
   const [rules, checks] = await Promise.all([
-    runAllAutomationRules(),
-    runDueScheduledChecks(),
+    runAllAutomationRules(userId),
+    runDueScheduledChecks(userId),
   ]);
   return { rules, checks };
 }

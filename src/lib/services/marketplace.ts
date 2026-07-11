@@ -30,11 +30,16 @@ import {
   type DealBreakdown,
 } from "@/lib/marketplace";
 import { getActiveProfile } from "./profile";
+import { resolveUserId } from "@/lib/auth/scoping";
 import { parseJsonArray } from "@/lib/utils";
 
 async function getProfileId(profileId?: string | null): Promise<string | null> {
-  if (profileId) return profileId;
-  const profile = await getActiveProfile();
+  const userId = await resolveUserId();
+  if (profileId) {
+    const profile = await prisma.userProfile.findFirst({ where: { id: profileId, userId } });
+    return profile?.id ?? null;
+  }
+  const profile = await getActiveProfile(userId);
   return profile?.id ?? null;
 }
 

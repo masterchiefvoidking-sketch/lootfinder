@@ -49,7 +49,7 @@ export function applyInteractionToPreferences(
   const positive = ["OPENED", "SAVED", "APPLICATION_STARTED", "APPLICATION_COMPLETED", "WON", "CATEGORY_SELECTED"];
   const negative = ["IGNORED", "DISMISSED", "LOST"];
 
-  let next = { ...prefs, favoriteCategories: { ...prefs.favoriteCategories }, favoriteSources: { ...prefs.favoriteSources } };
+  const next = { ...prefs, favoriteCategories: { ...prefs.favoriteCategories }, favoriteSources: { ...prefs.favoriteSources } };
 
   if (ctx.category) {
     if (positive.includes(signal)) next.favoriteCategories = bumpWeight(next.favoriteCategories, ctx.category);

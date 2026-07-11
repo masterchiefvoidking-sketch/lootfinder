@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { resolveUserId } from "@/lib/auth/scoping";
 import { getIntegrationHubDashboard, seedConnectorHub } from "@/lib/services/connectors";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -27,8 +28,9 @@ const STATUS_VARIANT: Record<string, "success" | "danger" | "secondary" | "outli
 };
 
 export default async function IntegrationsPage() {
-  await seedConnectorHub();
-  const hub = await getIntegrationHubDashboard();
+  const userId = await resolveUserId();
+  await seedConnectorHub(userId);
+  const hub = await getIntegrationHubDashboard(userId);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 space-y-6">

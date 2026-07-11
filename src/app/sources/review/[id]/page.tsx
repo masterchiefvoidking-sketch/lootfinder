@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { resolveUserId } from "@/lib/auth/scoping";
 import { getImportDraftById } from "@/lib/services/import-queue";
 import { ReviewActions } from "@/components/sources/review-actions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,7 +18,8 @@ export default async function ReviewDraftPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const draft = await getImportDraftById(id);
+  const userId = await resolveUserId();
+  const draft = await getImportDraftById(id, userId);
   if (!draft) notFound();
 
   return (

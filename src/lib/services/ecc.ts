@@ -6,6 +6,7 @@ import type {
   Prisma,
 } from "@/generated/prisma/client";
 import { getCommandCenterStats, estimateTimeMinutes } from "./command-center";
+import { resolveUserId } from "@/lib/auth/scoping";
 import { getActiveProfile, getActiveProfileForMatching } from "./profile";
 import { getDueDashboardReminders } from "./reminders";
 import { getWealthDashboard, getWealthGoals } from "./wealth";
@@ -45,7 +46,8 @@ import {
 
 async function getProfileId(profileId?: string | null): Promise<string | null> {
   if (profileId) return profileId;
-  const profile = await getActiveProfile();
+  const userId = await resolveUserId();
+  const profile = await getActiveProfile(userId);
   return profile?.id ?? null;
 }
 
@@ -780,13 +782,14 @@ export async function getRiskCenter(profileId?: string | null): Promise<RiskItem
 
 export async function getDecisionQueue(profileId?: string | null): Promise<DecisionItem[]> {
   const pid = await getProfileId(profileId);
+  const userId = await resolveUserId();
   const [queue, approvals] = await Promise.all([
     prisma.decisionQueue.findMany({
       where: { profileId: pid ?? undefined, status: "PENDING" },
       orderBy: { createdAt: "desc" },
       take: 20,
     }),
-    getPendingApprovals(),
+    getPendingApprovals(userId),
   ]);
 
   const items: DecisionItem[] = queue.map((q) => ({
@@ -989,6 +992,7 @@ export async function executiveSearch(query: string, limit = 20): Promise<Search
 
 export async function getExecutiveNotifications(profileId?: string | null) {
   const pid = await getProfileId(profileId);
+  const userId = await resolveUserId();
   const [eccNotifs, autoNotifs] = await Promise.all([
     prisma.executiveNotification.findMany({
       where: {
@@ -999,7 +1003,7 @@ export async function getExecutiveNotifications(profileId?: string | null) {
       orderBy: [{ priority: "asc" }, { createdAt: "desc" }],
       take: 50,
     }),
-    getNotifications(true),
+    getNotifications(userId, true),
   ]);
 
   return { eccNotifs, autoNotifs };
@@ -1046,7 +1050,7 @@ export async function generateExecutiveReport(
   profileId?: string | null,
 ) {
   const pid = await getProfileId(profileId);
-  let title = REPORT_LABELS[reportType];
+  const title = REPORT_LABELS[reportType];
   let content: Record<string, unknown> = {};
 
   switch (reportType) {
@@ -1068,7 +1072,7 @@ export async function generateExecutiveReport(
       break;
     }
     default:
-      content = { stats: await getCommandCenterStats() };
+      content = { stats: await getCommandCenterStats(await resolveUserId()) };
   }
 
   const record = await prisma.executiveReport.create({
@@ -1148,7 +1152,7 @@ export interface ExecutiveDashboardData {
 export async function getExecutiveDashboard(
   profileId?: string | null,
 ): Promise<ExecutiveDashboardData> {
-  await seedEccData();
+  const userId = await resolveUserId();
   const weekEnd = new Date();
   weekEnd.setDate(weekEnd.getDate() + 7);
 
@@ -1175,7 +1179,7 @@ export async function getExecutiveDashboard(
     actionOpps,
     expiringOpps,
   ] = await Promise.all([
-    getCommandCenterStats(),
+    getCommandCenterStats(userId),
     getWidgetLayout(profileId),
     buildDailyBriefing(profileId),
     getFinancialSnapshot(profileId),
@@ -1189,24 +1193,24 @@ export async function getExecutiveDashboard(
     getPlannerDashboard(profileId),
     getMarketplaceDashboard(),
     getVaultDashboard(profileId ?? undefined),
-    getAutomationDashboard(),
+    getAutomationDashboard(userId),
     refreshSystemHealth(),
     getDueDashboardReminders(),
     getExecutiveNotifications(profileId),
     prisma.opportunity.findMany({
-      where: { score: { totalScore: { gte: 90 } } },
+      where: { userId, score: { totalScore: { gte: 90 } } },
       include: { score: true },
       take: 5,
       orderBy: { estimatedValue: "desc" },
     }),
     prisma.savedLoot.findMany({
-      where: { status: { in: ["APPLYING", "RESEARCHING", "INTERESTED"] } },
+      where: { userId, status: { in: ["APPLYING", "RESEARCHING", "INTERESTED"] } },
       include: { opportunity: true },
       take: 8,
       orderBy: { updatedAt: "desc" },
     }),
     prisma.opportunity.findMany({
-      where: { deadline: { gte: new Date(), lte: weekEnd } },
+      where: { userId, deadline: { gte: new Date(), lte: weekEnd } },
       take: 8,
       orderBy: { deadline: "asc" },
     }),
@@ -1250,6 +1254,7 @@ export async function getExecutiveDashboard(
 }
 
 export async function seedEccData() {
+  const userId = await resolveUserId();
   await ensureExecutiveDashboard();
 
   const health = await prisma.systemHealth.findUnique({ where: { id: "global" } });
@@ -1257,7 +1262,7 @@ export async function seedEccData() {
 
   const decisionCount = await prisma.decisionQueue.count();
   if (decisionCount === 0) {
-    const pending = await getPendingApprovals();
+    const pending = await getPendingApprovals(userId);
     if (pending.length === 0) {
       await prisma.decisionQueue.createMany({
         data: [

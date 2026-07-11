@@ -32,12 +32,30 @@ Every opportunity gets a **0–100 score** answering: *"Is this actually worth m
 
 ```bash
 npm install
+cp .env.example .env   # set AUTH_SECRET (openssl rand -hex 32)
 npx prisma migrate dev
 npm run db:seed
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000)
+Open [http://localhost:3000](http://localhost:3000) — you will be redirected to sign-in.
+
+### Development sign-in
+
+| Field | Value |
+|-------|-------|
+| Email | `dev@lootfinder.local` |
+| Password | `devpassword` (or `SEED_USER_PASSWORD` from `.env`) |
+
+Demo data is assigned to the seed user (`seed-dev-user-001`). Seeding is **explicit** via `npm run db:seed` — pages do not seed on load.
+
+## Authentication (Phase 1)
+
+LootFinder requires authentication for all application routes except `/sign-in` and Auth.js API routes.
+
+- **Stack:** Auth.js v5 (Credentials + JWT)
+- **Docs:** `docs/security/AUTH_ARCHITECTURE.md`
+- **Env:** `AUTH_SECRET`, `SEED_USER_PASSWORD` (see `.env.example`)
 
 ## Scripts
 
@@ -45,8 +63,10 @@ Open [http://localhost:3000](http://localhost:3000)
 |---------|-------------|
 | `npm run dev` | Start dev server |
 | `npm run build` | Production build |
-| `npm test` | Run scoring & risk tests |
-| `npm run db:seed` | Load demo opportunities |
+| `npm run typecheck` | TypeScript check |
+| `npm test` | Run unit tests |
+| `npm run test:integration` | Security / cross-user isolation tests |
+| `npm run db:seed` | Load demo data for seed user |
 | `npm run db:reset` | Reset DB and re-seed |
 
 ## MVP Features
@@ -147,6 +167,7 @@ Evidence-based analysis (`src/lib/analyst/`) — helps users understand whether 
 ## Architecture
 
 ```
+src/lib/auth/      — Session, ownership, audit, scoping (Phase 1)
 src/lib/scoring/   — Loot score engine (bands, penalties, ease, audit)
 src/lib/matching/  — Profile match engine (dimensions, labels, explanations)
 src/lib/analyst/   — AI opportunity analyst (confidence, category analyzers, comparison)
@@ -154,7 +175,14 @@ src/lib/risk/      — Risk flag detector (pure functions)
 src/lib/sources/   — CSV parser, newsletter extractor, dedup, validation, connectors
 src/lib/services/  — DB operations + orchestration
 prisma/schema.prisma — Full data model
+docs/security/     — Phase 1 auth, authorization, ownership, action audit
 ```
+
+## Security (Phase 1)
+
+See `docs/security/PHASE_1_SECURITY_REPORT.md` for the full remediation report.
+
+Known limitations: JWT sessions without revocation, metadata-only vault, connector secrets blocked in production until proper encryption, no account registration UI.
 
 ## Postgres Migration
 

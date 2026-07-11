@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { resolveUserId } from "@/lib/auth/scoping";
 import { getImportQueue } from "@/lib/services/import-queue";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +21,8 @@ export default async function ReviewQueuePage({
     ? (status as ImportStatus)
     : undefined;
 
-  const drafts = await getImportQueue(validStatus);
+  const userId = await resolveUserId();
+  const drafts = await getImportQueue(userId, validStatus);
   const pending = drafts.filter((d) => ["IMPORTED", "NEEDS_REVIEW", "DUPLICATE"].includes(d.importStatus));
 
   return (

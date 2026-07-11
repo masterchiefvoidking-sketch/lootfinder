@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { resolveUserId } from "@/lib/auth/scoping";
 import { searchOpportunities } from "@/lib/services/command-center";
 import { SearchBar } from "@/components/command-center/search-bar";
 import { OpportunityList } from "@/components/command-center/opportunity-list";
@@ -26,7 +27,8 @@ export async function FilteredOpportunityPage({
 }: FilteredOpportunityPageProps) {
   const params = await searchParams;
   const filters = { ...defaultFilters, ...parseFiltersFromSearchParams(params) };
-  const search = await searchOpportunities(filters);
+  const userId = await resolveUserId();
+  const search = await searchOpportunities(userId, filters);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 space-y-6">

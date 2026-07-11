@@ -1,3 +1,4 @@
+import { resolveUserId } from "@/lib/auth/scoping";
 import { getCalendarEvents } from "@/lib/services/command-center";
 import { CalendarView } from "@/components/command-center/calendar-view";
 import { CATEGORY_LABELS } from "@/lib/constants";
@@ -11,7 +12,8 @@ export default async function CalendarPage({
 }) {
   const { month, category } = await searchParams;
   const base = month ? new Date(month + "-01") : new Date();
-  const events = await getCalendarEvents(base);
+  const userId = await resolveUserId();
+  const events = await getCalendarEvents(userId, base);
 
   let allEvents = [...events.deadlines, ...events.reminders];
   if (category) {

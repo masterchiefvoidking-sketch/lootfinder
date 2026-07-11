@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { resolveUserId } from "@/lib/auth/scoping";
 import { getAlerts } from "@/lib/services/opportunity";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +10,8 @@ import { MarkReadButton } from "@/components/alerts/mark-read-button";
 export const dynamic = "force-dynamic";
 
 export default async function AlertsPage() {
-  const alerts = await getAlerts();
+  const userId = await resolveUserId();
+  const alerts = await getAlerts(userId);
   const unread = alerts.filter((a) => !a.isRead);
 
   return (

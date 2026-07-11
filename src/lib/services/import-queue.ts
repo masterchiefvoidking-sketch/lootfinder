@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { forbidden } from "@/lib/auth/scoping";
 import { normalizeTitle, normalizeUrl, findDuplicate, type DedupCandidate } from "@/lib/sources/dedup";
 import { processOpportunity } from "@/lib/services/opportunity";
 import type {
@@ -25,10 +26,13 @@ export interface DraftInput {
   rawPayload?: Record<string, unknown>;
 }
 
-async function getDedupCandidates(): Promise<DedupCandidate[]> {
+async function getDedupCandidates(userId: string): Promise<DedupCandidate[]> {
   const [drafts, opportunities] = await Promise.all([
     prisma.importDraft.findMany({
-      where: { importStatus: { notIn: ["REJECTED", "APPROVED"] } },
+      where: {
+        userId,
+        importStatus: { notIn: ["REJECTED", "APPROVED"] },
+      },
       select: {
         id: true,
         title: true,
@@ -39,6 +43,7 @@ async function getDedupCandidates(): Promise<DedupCandidate[]> {
       },
     }),
     prisma.opportunity.findMany({
+      where: { userId },
       select: {
         id: true,
         title: true,
@@ -71,9 +76,10 @@ function resolveDuplicateId(matchId: string): {
 
 export async function createImportDraft(
   input: DraftInput,
-  batchId?: string
+  userId: string,
+  batchId?: string,
 ): Promise<{ draft: Awaited<ReturnType<typeof prisma.importDraft.create>>; isDuplicate: boolean }> {
-  const candidates = await getDedupCandidates();
+  const candidates = await getDedupCandidates(userId);
   const duplicate = findDuplicate(
     {
       title: input.title,
@@ -89,6 +95,7 @@ export async function createImportDraft(
 
   const draft = await prisma.importDraft.create({
     data: {
+      userId,
       title: input.title,
       category: input.category ?? "FREEBIES",
       summary: input.summary ?? "",
@@ -134,7 +141,8 @@ export async function createImportBatch(
 
 export async function importDraftsFromCsv(
   rows: DraftInput[],
-  filename?: string
+  userId: string,
+  filename?: string,
 ): Promise<{ created: number; duplicates: number; batchId: string }> {
   const batch = await createImportBatch("CSV_IMPORT", rows.length, filename);
   let created = 0;
@@ -143,7 +151,8 @@ export async function importDraftsFromCsv(
   for (const row of rows) {
     const { isDuplicate } = await createImportDraft(
       { ...row, importMethod: "CSV_IMPORT" },
-      batch.id
+      userId,
+      batch.id,
     );
     if (isDuplicate) duplicates++;
     else created++;
@@ -152,17 +161,18 @@ export async function importDraftsFromCsv(
   return { created, duplicates, batchId: batch.id };
 }
 
-export async function getImportQueue(status?: ImportStatus) {
+export async function getImportQueue(userId: string, status?: ImportStatus) {
   return prisma.importDraft.findMany({
-    where: status ? { importStatus: status } : undefined,
+    where: { userId, ...(status ? { importStatus: status } : {}) },
     include: { source: true, importBatch: true },
     orderBy: { createdAt: "desc" },
   });
 }
 
-export async function getImportQueueStats() {
+export async function getImportQueueStats(userId: string) {
   const counts = await prisma.importDraft.groupBy({
     by: ["importStatus"],
+    where: { userId },
     _count: true,
   });
   const map: Record<string, number> = {};
@@ -178,15 +188,17 @@ export async function getImportQueueStats() {
   };
 }
 
-export async function updateImportStatus(draftId: string, status: ImportStatus) {
+export async function updateImportStatus(draftId: string, status: ImportStatus, userId: string) {
+  const draft = await prisma.importDraft.findFirst({ where: { id: draftId, userId } });
+  if (!draft) forbidden();
   return prisma.importDraft.update({
     where: { id: draftId },
     data: { importStatus: status },
   });
 }
 
-export async function approveImportDraft(draftId: string) {
-  const draft = await prisma.importDraft.findUnique({ where: { id: draftId } });
+export async function approveImportDraft(draftId: string, userId: string) {
+  const draft = await prisma.importDraft.findFirst({ where: { id: draftId, userId } });
   if (!draft) throw new Error("Draft not found");
   if (draft.importStatus === "APPROVED") return { alreadyApproved: true };
 
@@ -208,7 +220,7 @@ export async function approveImportDraft(draftId: string) {
     hasVerifiedOrg: true,
   };
 
-  const opportunity = await processOpportunity(formData);
+  const opportunity = await processOpportunity(formData, userId);
 
   await prisma.importDraft.update({
     where: { id: draftId },
@@ -221,17 +233,17 @@ export async function approveImportDraft(draftId: string) {
   return { opportunityId: opportunity.id };
 }
 
-export async function rejectImportDraft(draftId: string) {
-  return updateImportStatus(draftId, "REJECTED");
+export async function rejectImportDraft(draftId: string, userId: string) {
+  return updateImportStatus(draftId, "REJECTED", userId);
 }
 
-export async function markDraftScam(draftId: string) {
-  return updateImportStatus(draftId, "SCAM_BAD_SOURCE");
+export async function markDraftScam(draftId: string, userId: string) {
+  return updateImportStatus(draftId, "SCAM_BAD_SOURCE", userId);
 }
 
-export async function getImportDraftById(id: string) {
-  return prisma.importDraft.findUnique({
-    where: { id },
+export async function getImportDraftById(id: string, userId: string) {
+  return prisma.importDraft.findFirst({
+    where: { id, userId },
     include: { source: true, importBatch: true },
   });
 }

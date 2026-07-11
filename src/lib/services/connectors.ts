@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import { resolveUserId, forbidden } from "@/lib/auth/scoping";
+import { createImportDraft } from "./import-queue";
 import type {
   IntegrationCategory,
   ConnectorAuthMethod,
@@ -8,8 +10,6 @@ import type {
   ConnectorActivityType,
   ImportJobStatus,
 } from "@/generated/prisma/client";
-import { getActiveProfile } from "./profile";
-import { createImportDraft } from "./import-queue";
 import {
   CONNECTOR_REGISTRY,
   getConnectorDefinition,
@@ -24,7 +24,7 @@ import {
   applyMapping,
   buildHealthMetrics,
   isTokenExpired,
-  encryptCredential,
+  hashCredentialFingerprint,
   processFileImport,
   requiresExplicitApproval,
   HUB_DISCLAIMER,
@@ -34,9 +34,12 @@ import {
   type HealthMetrics,
 } from "@/lib/connectors";
 
-async function getProfileId(profileId?: string | null): Promise<string | null> {
-  if (profileId) return profileId;
-  const profile = await getActiveProfile();
+async function getProfileId(userId: string, profileId?: string | null): Promise<string | null> {
+  if (profileId) {
+    const profile = await prisma.userProfile.findFirst({ where: { id: profileId, userId } });
+    return profile?.id ?? null;
+  }
+  const profile = await prisma.userProfile.findFirst({ where: { userId, isActive: true } });
   return profile?.id ?? null;
 }
 
@@ -60,11 +63,11 @@ async function logActivity(
   });
 }
 
-export async function getIntegrationHubDashboard(profileId?: string | null) {
-  const pid = await getProfileId(profileId);
+export async function getIntegrationHubDashboard(userId: string, profileId?: string | null) {
+  const pid = await getProfileId(userId, profileId);
   const [connectors, recentActivity, recentSyncs, importJobs] = await Promise.all([
     prisma.connector.findMany({
-      where: pid ? { profileId: pid } : {},
+      where: { userId, ...(pid ? { profileId: pid } : {}) },
       include: {
         connectorPermissions: true,
         healthRecords: { orderBy: { recordedAt: "desc" }, take: 1 },
@@ -73,15 +76,18 @@ export async function getIntegrationHubDashboard(profileId?: string | null) {
       orderBy: { updatedAt: "desc" },
     }),
     prisma.connectorActivity.findMany({
+      where: pid ? { profileId: pid } : { connector: { userId } },
       orderBy: { createdAt: "desc" },
       take: 20,
     }),
     prisma.connectorSync.findMany({
+      where: { connector: { userId } },
       orderBy: { createdAt: "desc" },
       take: 10,
       include: { connector: { select: { name: true } } },
     }),
     prisma.importJob.findMany({
+      where: { connector: { userId } },
       orderBy: { createdAt: "desc" },
       take: 10,
     }),
@@ -120,6 +126,7 @@ export async function getIntegrationHubDashboard(profileId?: string | null) {
 
 export async function connectIntegration(
   registryId: string,
+  userId: string,
   options: {
     profileId?: string | null;
     grantedScopes?: PermissionScope[];
@@ -130,13 +137,14 @@ export async function connectIntegration(
   const def = getConnectorDefinition(registryId);
   if (!def) throw new Error(`Unknown connector: ${registryId}`);
 
-  const pid = await getProfileId(options.profileId);
+  const pid = await getProfileId(userId, options.profileId);
   const scopes = options.grantedScopes ?? def.defaultPermissions.filter(
     (s) => !["WRITE_CALENDAR", "WRITE_FILES", "EXPORT_DATA"].includes(s),
   );
 
   const connector = await prisma.connector.create({
     data: {
+      userId,
       profileId: pid,
       registryId: def.registryId,
       name: def.name,
@@ -180,12 +188,12 @@ export async function connectIntegration(
   }
 
   if (options.apiKey) {
-    const { encrypted, fingerprint } = encryptCredential(options.apiKey);
+    const fingerprint = hashCredentialFingerprint(options.apiKey);
     await prisma.connectorCredential.create({
       data: {
         connectorId: connector.id,
         profileId: pid,
-        encryptedToken: encrypted,
+        credentialFingerprint: fingerprint,
         keyFingerprint: fingerprint,
         lastRotatedAt: new Date(),
       },
@@ -218,8 +226,10 @@ export async function connectIntegration(
   return connector;
 }
 
-export async function revokeIntegration(connectorId: string, profileId?: string | null) {
-  const pid = await getProfileId(profileId);
+export async function revokeIntegration(connectorId: string, userId: string, profileId?: string | null) {
+  const pid = await getProfileId(userId, profileId);
+  const connector = await prisma.connector.findFirst({ where: { id: connectorId, userId } });
+  if (!connector) forbidden();
 
   await prisma.connectorPermission.updateMany({
     where: { connectorId },
@@ -231,32 +241,33 @@ export async function revokeIntegration(connectorId: string, profileId?: string 
     data: { isRevoked: true },
   });
 
-  const connector = await prisma.connector.update({
+  const updated = await prisma.connector.update({
     where: { id: connectorId },
     data: { status: "REVOKED", healthScore: 0 },
   });
 
   await logActivity(
     "PERMISSION_REVOKED",
-    `Revoked ${connector.name}`,
+    `Revoked ${updated.name}`,
     "All permissions revoked. Credentials invalidated.",
     connectorId,
     pid,
   );
 
-  return connector;
+  return updated;
 }
 
-export async function reconnectIntegration(connectorId: string, apiKey?: string) {
-  const connector = await prisma.connector.findUniqueOrThrow({ where: { id: connectorId } });
+export async function reconnectIntegration(connectorId: string, userId: string, apiKey?: string) {
+  const connector = await prisma.connector.findFirst({ where: { id: connectorId, userId } });
+  if (!connector) forbidden();
 
   if (apiKey) {
-    const { encrypted, fingerprint } = encryptCredential(apiKey);
+    const fingerprint = hashCredentialFingerprint(apiKey);
     await prisma.connectorCredential.create({
       data: {
         connectorId,
         profileId: connector.profileId,
-        encryptedToken: encrypted,
+        credentialFingerprint: fingerprint,
         keyFingerprint: fingerprint,
         lastRotatedAt: new Date(),
       },
@@ -275,13 +286,15 @@ export async function reconnectIntegration(connectorId: string, apiKey?: string)
 export async function updateConnectorPermissions(
   connectorId: string,
   scopes: PermissionScope[],
+  userId: string,
   profileId?: string | null,
 ) {
-  const pid = await getProfileId(profileId);
-  const connector = await prisma.connector.findUniqueOrThrow({
-    where: { id: connectorId },
+  const pid = await getProfileId(userId, profileId);
+  const connector = await prisma.connector.findFirst({
+    where: { id: connectorId, userId },
     include: { connectorPermissions: true },
   });
+  if (!connector) forbidden();
 
   const def = getConnectorDefinition(connector.registryId);
   const isReadOnly = connector.isReadOnly;
@@ -320,13 +333,15 @@ export async function updateConnectorPermissions(
 
 export async function runConnectorSync(
   connectorId: string,
+  userId: string,
   syncType: "manual" | "scheduled" | "incremental" = "manual",
 ): Promise<{ sync: Awaited<ReturnType<typeof prisma.connectorSync.create>>; result: SyncResult }> {
   const startMs = Date.now();
-  const connector = await prisma.connector.findUniqueOrThrow({
-    where: { id: connectorId },
+  const connector = await prisma.connector.findFirst({
+    where: { id: connectorId, userId },
     include: { credentials: { where: { isRevoked: false } }, mappingRules: { where: { isActive: true } } },
   });
+  if (!connector) forbidden();
 
   if (connector.status === "REVOKED") {
     throw new Error("Connector has been revoked");
@@ -374,15 +389,18 @@ export async function runConnectorSync(
             isActive: r.isActive,
           })),
         );
-        const { draft } = await createImportDraft({
-          title: record.title,
-          category: "FREEBIES",
-          summary: `Imported via ${connector.name}`,
-          estimatedValue: Number(mapped.estimatedValue ?? 0),
-          effortLevel: "LOW",
-          importMethod: "JSON_IMPORT",
-          rawPayload: { ...record.rawData, connectorId, syncId: sync.id },
-        });
+        const { draft } = await createImportDraft(
+          {
+            title: record.title,
+            category: "FREEBIES",
+            summary: `Imported via ${connector.name}`,
+            estimatedValue: Number(mapped.estimatedValue ?? 0),
+            effortLevel: "LOW",
+            importMethod: "JSON_IMPORT",
+            rawPayload: { ...record.rawData, connectorId, syncId: sync.id },
+          },
+          userId,
+        );
 
         await prisma.importRecord.create({
           data: {
@@ -529,10 +547,11 @@ function generateMockSyncRecords(registryId: string) {
 export async function processFileImportJob(
   fileName: string,
   content: string,
+  userId: string,
   connectorId?: string,
   profileId?: string | null,
 ) {
-  const pid = await getProfileId(profileId);
+  const pid = await getProfileId(userId, profileId);
   const fileType = fileName.split(".").pop()?.toLowerCase() ?? "";
 
   const job = await prisma.importJob.create({
@@ -574,15 +593,18 @@ export async function processFileImportJob(
         });
 
         if (row.recordType === "opportunity") {
-          await createImportDraft({
-            title: row.title,
-            category: "FREEBIES",
-            summary: `Imported from ${fileName}`,
-            estimatedValue: Number(row.rawData.value ?? row.rawData.estimatedvalue ?? 0),
-            effortLevel: "LOW",
-            importMethod: "CSV_IMPORT",
-            rawPayload: row.rawData,
-          });
+          await createImportDraft(
+            {
+              title: row.title,
+              category: "FREEBIES",
+              summary: `Imported from ${fileName}`,
+              estimatedValue: Number(row.rawData.value ?? row.rawData.estimatedvalue ?? 0),
+              effortLevel: "LOW",
+              importMethod: "CSV_IMPORT",
+              rawPayload: row.rawData,
+            },
+            userId,
+          );
         }
         processed++;
       } catch {
@@ -621,8 +643,10 @@ export async function processFileImportJob(
   }
 }
 
-export async function deleteImportedData(connectorId: string, profileId?: string | null) {
-  const pid = await getProfileId(profileId);
+export async function deleteImportedData(connectorId: string, userId: string, profileId?: string | null) {
+  const pid = await getProfileId(userId, profileId);
+  const connector = await prisma.connector.findFirst({ where: { id: connectorId, userId } });
+  if (!connector) forbidden();
 
   const deleted = await prisma.importRecord.deleteMany({
     where: { sync: { connectorId } },
@@ -639,9 +663,9 @@ export async function deleteImportedData(connectorId: string, profileId?: string
   return { deletedCount: deleted.count };
 }
 
-export async function getConnectorDetail(connectorId: string) {
-  return prisma.connector.findUniqueOrThrow({
-    where: { id: connectorId },
+export async function getConnectorDetail(connectorId: string, userId: string) {
+  const connector = await prisma.connector.findFirst({
+    where: { id: connectorId, userId },
     include: {
       connectorPermissions: true,
       credentials: { where: { isRevoked: false } },
@@ -652,26 +676,29 @@ export async function getConnectorDetail(connectorId: string) {
       importJobs: { orderBy: { createdAt: "desc" }, take: 10 },
     },
   });
+  if (!connector) forbidden();
+  return connector;
 }
 
-export async function getActivityLog(limit = 50, connectorId?: string) {
+export async function getActivityLog(userId: string, limit = 50, connectorId?: string) {
   return prisma.connectorActivity.findMany({
-    where: connectorId ? { connectorId } : {},
+    where: connectorId ? { connectorId, connector: { userId } } : { connector: { userId } },
     orderBy: { createdAt: "desc" },
     take: limit,
     include: { connector: { select: { name: true } } },
   });
 }
 
-export async function getConnectorHealth(connectorId: string): Promise<HealthMetrics> {
-  const connector = await prisma.connector.findUniqueOrThrow({
-    where: { id: connectorId },
+export async function getConnectorHealth(connectorId: string, userId: string): Promise<HealthMetrics> {
+  const connector = await prisma.connector.findFirst({
+    where: { id: connectorId, userId },
     include: {
       credentials: { where: { isRevoked: false } },
       healthRecords: { orderBy: { recordedAt: "desc" }, take: 1 },
       syncs: { where: { status: "FAILED" }, take: 10 },
     },
   });
+  if (!connector) forbidden();
 
   const expiredTokens = connector.credentials.filter(
     (c) => c.tokenExpiresAt && isTokenExpired(c.tokenExpiresAt),
@@ -689,7 +716,9 @@ export async function getConnectorHealth(connectorId: string): Promise<HealthMet
   });
 }
 
-export async function disableConnector(connectorId: string) {
+export async function disableConnector(connectorId: string, userId: string) {
+  const existing = await prisma.connector.findFirst({ where: { id: connectorId, userId } });
+  if (!existing) forbidden();
   const connector = await prisma.connector.update({
     where: { id: connectorId },
     data: { status: "DISABLED" },
@@ -698,7 +727,9 @@ export async function disableConnector(connectorId: string) {
   return connector;
 }
 
-export async function enableConnector(connectorId: string) {
+export async function enableConnector(connectorId: string, userId: string) {
+  const existing = await prisma.connector.findFirst({ where: { id: connectorId, userId } });
+  if (!existing) forbidden();
   const connector = await prisma.connector.update({
     where: { id: connectorId },
     data: { status: "ACTIVE" },
@@ -707,17 +738,19 @@ export async function enableConnector(connectorId: string) {
   return connector;
 }
 
-export async function seedConnectorHub() {
-  const count = await prisma.connector.count();
+export async function seedConnectorHub(userId: string) {
+  const count = await prisma.connector.count({ where: { userId } });
   if (count > 0) return;
 
-  await connectIntegration("file-import-csv");
-  await connectIntegration("local-folder");
-  await connectIntegration("marketplace-saved-search");
+  await connectIntegration("file-import-csv", userId);
+  await connectIntegration("local-folder", userId);
+  await connectIntegration("marketplace-saved-search", userId);
 
-  const csvConnector = await prisma.connector.findFirst({ where: { registryId: "file-import-csv" } });
+  const csvConnector = await prisma.connector.findFirst({
+    where: { userId, registryId: "file-import-csv" },
+  });
   if (csvConnector) {
-    await runConnectorSync(csvConnector.id, "manual").catch(() => null);
+    await runConnectorSync(csvConnector.id, userId, "manual").catch(() => null);
   }
 }
 

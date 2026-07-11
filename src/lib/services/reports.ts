@@ -1,9 +1,11 @@
 import { prisma } from "@/lib/prisma";
+import { resolveUserId } from "@/lib/auth/scoping";
 import { EFFORT_TIME_MINUTES } from "@/lib/command-center/constants";
 
-export async function generateReports() {
+export async function generateReports(userId: string) {
   const [opportunities, timeline, sources] = await Promise.all([
     prisma.opportunity.findMany({
+      where: { userId },
       include: { score: true, savedLoot: true, source: true },
     }),
     prisma.timelineEvent.findMany({
@@ -85,16 +87,22 @@ export async function generateReports() {
   };
 }
 
-export async function getSavedFilters() {
-  return prisma.savedOpportunityFilter.findMany({ orderBy: { name: "asc" } });
-}
-
-export async function saveOpportunityFilter(name: string, filters: Record<string, unknown>) {
-  return prisma.savedOpportunityFilter.create({
-    data: { name, filters: JSON.stringify(filters) },
+export async function getSavedFilters(userId?: string) {
+  const uid = userId ?? (await resolveUserId());
+  return prisma.savedOpportunityFilter.findMany({
+    where: { userId: uid },
+    orderBy: { name: "asc" },
   });
 }
 
-export async function deleteSavedFilter(id: string) {
-  return prisma.savedOpportunityFilter.delete({ where: { id } });
+export async function saveOpportunityFilter(name: string, filters: Record<string, unknown>, userId?: string) {
+  const uid = userId ?? (await resolveUserId());
+  return prisma.savedOpportunityFilter.create({
+    data: { userId: uid, name, filters: JSON.stringify(filters) },
+  });
+}
+
+export async function deleteSavedFilter(id: string, userId?: string) {
+  const uid = userId ?? (await resolveUserId());
+  return prisma.savedOpportunityFilter.deleteMany({ where: { id, userId: uid } });
 }

@@ -1,20 +1,15 @@
 import { createHash, randomBytes } from "crypto";
 
-export function encryptCredential(plaintext: string, salt?: string): {
-  encrypted: string;
-  fingerprint: string;
-} {
+/** Hash a credential for fingerprint-only storage. Never persists the raw secret. */
+export function hashCredentialFingerprint(plaintext: string, salt?: string): string {
+  if (process.env.NODE_ENV === "production" && plaintext) {
+    throw new Error(
+      "Raw secrets cannot be stored in production. Use external secret management.",
+    );
+  }
   const s = salt ?? randomBytes(16).toString("hex");
   const hash = createHash("sha256").update(`${s}:${plaintext}`).digest("hex");
-  return {
-    encrypted: `${s}:${hash}`,
-    fingerprint: hash.slice(0, 16),
-  };
-}
-
-export function verifyCredentialFingerprint(encrypted: string): string {
-  const parts = encrypted.split(":");
-  return parts[parts.length - 1]?.slice(0, 16) ?? "";
+  return hash.slice(0, 16);
 }
 
 export function isWritePermission(scope: string): boolean {
@@ -37,7 +32,7 @@ export const SECURITY_PRINCIPLES = [
   "User-authorized — every connection requires explicit consent",
   "Read-only by default — write permissions need separate approval",
   "Permission-scoped — least-privilege access only",
-  "Encrypted credentials — tokens stored with fingerprint verification",
+  "Fingerprint-only credentials — raw secrets are never persisted",
   "Revocable — disconnect anytime, changes take effect immediately",
   "Fully logged — every action is timestamped and auditable",
   "No silent overwrites — conflicts are detected, never auto-resolved",

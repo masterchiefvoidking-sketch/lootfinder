@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { forbidden } from "@/lib/auth/scoping";
 import { calculateLootScore } from "@/lib/scoring";
 import { detectRiskFlags, calculateOverallRiskLevel, isLikelyScam } from "@/lib/risk";
 import { generateActionPlan, opportunityToScoringInput, opportunityToRiskInput } from "@/lib/actions/plan";
@@ -21,11 +22,11 @@ import {
 } from "@/lib/services/automation";
 import { refreshSourceMetrics } from "@/lib/services/source-intelligence";
 
-async function getProfileForScoring() {
-  return getActiveProfileForMatching();
+async function getProfileForScoring(userId: string) {
+  return getActiveProfileForMatching(userId);
 }
 
-export async function processOpportunity(data: OpportunityFormData) {
+export async function processOpportunity(data: OpportunityFormData, userId: string) {
   const deadline = data.deadline ? new Date(data.deadline) : null;
 
   const oppData = {
@@ -58,7 +59,7 @@ export async function processOpportunity(data: OpportunityFormData) {
     sourceId: data.sourceId || null,
   };
 
-  const profile = await getProfileForScoring();
+  const profile = await getProfileForScoring(userId);
   const scoreBreakdown = calculateLootScore(
     opportunityToScoringInput({
       ...oppData,
@@ -88,6 +89,7 @@ export async function processOpportunity(data: OpportunityFormData) {
   const opportunity = await prisma.opportunity.create({
     data: {
       ...oppData,
+      userId,
       riskLevel,
       score: {
         create: {
@@ -131,6 +133,7 @@ export async function processOpportunity(data: OpportunityFormData) {
       },
       savedLoot: {
         create: {
+          userId,
           status: isLikelyScam(riskFlags) ? "ARCHIVED" : "NEW",
         },
       },
@@ -176,8 +179,8 @@ export async function processOpportunity(data: OpportunityFormData) {
     }
   }
 
-  await scheduleDeadlineReminders(opportunity.id);
-  await runRulesForOpportunity(opportunity.id);
+  await scheduleDeadlineReminders(opportunity.id, userId);
+  await runRulesForOpportunity(opportunity.id, userId);
   if (opportunity.sourceId) {
     await refreshSourceMetrics(opportunity.sourceId);
   }
@@ -185,9 +188,13 @@ export async function processOpportunity(data: OpportunityFormData) {
   return opportunity;
 }
 
-export async function getOpportunities(filters?: { status?: PipelineStage; minScore?: number }) {
+export async function getOpportunities(
+  userId: string,
+  filters?: { status?: PipelineStage; minScore?: number },
+) {
   return prisma.opportunity.findMany({
     where: {
+      userId,
       ...(filters?.minScore
         ? { score: { totalScore: { gte: filters.minScore } } }
         : {}),
@@ -207,13 +214,16 @@ export type OpportunityWithMatch = Awaited<ReturnType<typeof getOpportunities>>[
   profileMatch?: ProfileMatchResult;
 };
 
-export async function getOpportunitiesWithMatches(filters?: {
-  status?: PipelineStage;
-  minScore?: number;
-}): Promise<OpportunityWithMatch[]> {
+export async function getOpportunitiesWithMatches(
+  userId: string,
+  filters?: {
+    status?: PipelineStage;
+    minScore?: number;
+  },
+): Promise<OpportunityWithMatch[]> {
   const [opportunities, profile] = await Promise.all([
-    getOpportunities(filters),
-    getActiveProfileForMatching(),
+    getOpportunities(userId, filters),
+    getActiveProfileForMatching(userId),
   ]);
 
   const withMatches = opportunities.map((opp) => {
@@ -246,18 +256,21 @@ export async function getOpportunitiesWithMatches(filters?: {
   });
 }
 
-export async function getOpportunityMatch(opportunityId: string): Promise<ProfileMatchResult | undefined> {
+export async function getOpportunityMatch(
+  opportunityId: string,
+  userId: string,
+): Promise<ProfileMatchResult | undefined> {
   const [opp, profile] = await Promise.all([
-    prisma.opportunity.findUnique({ where: { id: opportunityId } }),
-    getActiveProfileForMatching(),
+    prisma.opportunity.findFirst({ where: { id: opportunityId, userId } }),
+    getActiveProfileForMatching(userId),
   ]);
   if (!opp || !profile) return undefined;
   return calculateProfileMatch(profile, opportunityToMatchingInput(opp));
 }
 
-export async function getOpportunityById(id: string) {
-  return prisma.opportunity.findUnique({
-    where: { id },
+export async function getOpportunityById(id: string, userId: string) {
+  return prisma.opportunity.findFirst({
+    where: { id, userId },
     include: {
       score: true,
       riskFlags: true,
@@ -278,14 +291,21 @@ export async function getOpportunityById(id: string) {
 export async function updatePipelineStage(
   opportunityId: string,
   status: PipelineStage,
-  note?: string
+  userId: string,
+  note?: string,
 ) {
+  const owned = await prisma.opportunity.findFirst({
+    where: { id: opportunityId, userId },
+    select: { id: true },
+  });
+  if (!owned) forbidden();
+
   const existing = await prisma.savedLoot.findUnique({ where: { opportunityId } });
   const from = existing?.status ?? "NEW";
 
   const savedLoot = await prisma.savedLoot.upsert({
     where: { opportunityId },
-    create: { opportunityId, status },
+    create: { opportunityId, userId, status },
     update: { status },
   });
 
@@ -313,19 +333,24 @@ export async function updatePipelineStage(
     await recordInteraction("DISMISSED", { opportunityId });
   }
 
-  await generateStageFollowUps(opportunityId, status);
-  await runRulesForOpportunity(opportunityId);
+  await generateStageFollowUps(opportunityId, status, userId);
+  await runRulesForOpportunity(opportunityId, userId);
 
   return savedLoot;
 }
 
 /** @deprecated use updatePipelineStage */
-export async function updateSavedLootStatus(opportunityId: string, status: PipelineStage) {
-  return updatePipelineStage(opportunityId, status);
+export async function updateSavedLootStatus(
+  opportunityId: string,
+  status: PipelineStage,
+  userId: string,
+) {
+  return updatePipelineStage(opportunityId, status, userId);
 }
 
-export async function getAlerts() {
+export async function getAlerts(userId: string) {
   return prisma.alert.findMany({
+    where: { opportunity: { userId } },
     include: { opportunity: { include: { score: true } } },
     orderBy: { createdAt: "desc" },
   });
@@ -335,12 +360,14 @@ export async function markAlertRead(id: string) {
   return prisma.alert.update({ where: { id }, data: { isRead: true } });
 }
 
-export async function getDashboardStats() {
+export async function getDashboardStats(userId: string) {
   const [total, highScore, scams, pending] = await Promise.all([
-    prisma.opportunity.count(),
-    prisma.opportunity.count({ where: { score: { totalScore: { gte: 75 } } } }),
-    prisma.savedLoot.count({ where: { status: "ARCHIVED" } }),
-    prisma.savedLoot.count({ where: { status: { in: ["APPLYING", "RESEARCHING", "INTERESTED"] } } }),
+    prisma.opportunity.count({ where: { userId } }),
+    prisma.opportunity.count({ where: { userId, score: { totalScore: { gte: 75 } } } }),
+    prisma.savedLoot.count({ where: { userId, status: "ARCHIVED" } }),
+    prisma.savedLoot.count({
+      where: { userId, status: { in: ["APPLYING", "RESEARCHING", "INTERESTED"] } },
+    }),
   ]);
   return { total, highScore, scams, pending };
 }
@@ -349,10 +376,10 @@ export async function getSources() {
   return prisma.source.findMany({ orderBy: { name: "asc" } });
 }
 
-export async function importOpportunities(opportunities: OpportunityFormData[]) {
+export async function importOpportunities(opportunities: OpportunityFormData[], userId: string) {
   const results = [];
   for (const opp of opportunities) {
-    results.push(await processOpportunity(opp));
+    results.push(await processOpportunity(opp, userId));
   }
   return results;
 }

@@ -6,6 +6,7 @@ import type {
   QuietHoursMode,
 } from "@/generated/prisma/client";
 import { getActiveProfile, getActiveProfileForMatching } from "./profile";
+import { resolveUserId } from "@/lib/auth/scoping";
 import { calculateProfileMatch, opportunityToMatchingInput } from "@/lib/matching";
 import { estimateTimeMinutes } from "./command-center";
 import {
@@ -31,8 +32,12 @@ import {
 } from "@/lib/radar";
 
 async function getProfileId(profileId?: string | null): Promise<string | null> {
-  if (profileId) return profileId;
-  const profile = await getActiveProfile();
+  const userId = await resolveUserId();
+  if (profileId) {
+    const profile = await prisma.userProfile.findFirst({ where: { id: profileId, userId } });
+    return profile?.id ?? null;
+  }
+  const profile = await getActiveProfile(userId);
   return profile?.id ?? null;
 }
 

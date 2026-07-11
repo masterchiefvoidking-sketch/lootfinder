@@ -27,8 +27,11 @@ function endOfWeek() {
   return d;
 }
 
-export function buildWhereClause(filters: OpportunitySearchFilters): Prisma.OpportunityWhereInput {
-  const and: Prisma.OpportunityWhereInput[] = [];
+export function buildWhereClause(
+  filters: OpportunitySearchFilters,
+  userId: string,
+): Prisma.OpportunityWhereInput {
+  const and: Prisma.OpportunityWhereInput[] = [{ userId }];
 
   if (filters.q) {
     const q = filters.q.trim();
@@ -93,10 +96,13 @@ export function buildWhereClause(filters: OpportunitySearchFilters): Prisma.Oppo
 
 export type OpportunityListItem = Awaited<ReturnType<typeof searchOpportunities>>["items"][number];
 
-export async function searchOpportunities(filters: OpportunitySearchFilters = {}) {
+export async function searchOpportunities(
+  userId: string,
+  filters: OpportunitySearchFilters = {},
+) {
   const page = filters.page ?? 1;
   const pageSize = Math.min(filters.pageSize ?? 24, 100);
-  const where = buildWhereClause(filters);
+  const where = buildWhereClause(filters, userId);
 
   const [total, opportunities, profile] = await Promise.all([
     prisma.opportunity.count({ where }),
@@ -107,7 +113,7 @@ export async function searchOpportunities(filters: OpportunitySearchFilters = {}
       take: pageSize,
       orderBy: { createdAt: "desc" },
     }),
-    getActiveProfileForMatching(),
+    getActiveProfileForMatching(userId),
   ]);
 
   const withMatch = opportunities.map((opp) => {
@@ -157,7 +163,7 @@ export async function searchOpportunities(filters: OpportunitySearchFilters = {}
   };
 }
 
-export async function getCommandCenterStats() {
+export async function getCommandCenterStats(userId: string) {
   const today = startOfToday();
   const weekEnd = endOfWeek();
 
@@ -171,23 +177,27 @@ export async function getCommandCenterStats() {
     wonLoot,
     scores,
   ] = await Promise.all([
-    prisma.opportunity.count(),
-    prisma.opportunity.count({ where: { createdAt: { gte: today } } }),
-    prisma.opportunity.count({ where: { score: { totalScore: { gte: 90 } } } }),
+    prisma.opportunity.count({ where: { userId } }),
+    prisma.opportunity.count({ where: { userId, createdAt: { gte: today } } }),
+    prisma.opportunity.count({ where: { userId, score: { totalScore: { gte: 90 } } } }),
     prisma.opportunity.count({
-      where: { deadline: { gte: new Date(), lte: weekEnd } },
+      where: { userId, deadline: { gte: new Date(), lte: weekEnd } },
     }),
     prisma.savedLoot.count({
-      where: { status: { in: ["APPLYING", "WAITING", "RESEARCHING"] } },
+      where: { userId, status: { in: ["APPLYING", "WAITING", "RESEARCHING"] } },
     }),
     prisma.opportunity.findMany({
+      where: { userId },
       include: { score: true, savedLoot: true },
     }),
     prisma.savedLoot.findMany({
-      where: { status: "WON" },
+      where: { userId, status: "WON" },
       include: { opportunity: true },
     }),
-    prisma.opportunityScore.findMany({ select: { totalScore: true, easeScore: true } }),
+    prisma.opportunityScore.findMany({
+      where: { opportunity: { userId } },
+      select: { totalScore: true, easeScore: true },
+    }),
   ]);
 
   const activeOpps = opportunities.filter(
@@ -222,13 +232,14 @@ export async function getCommandCenterStats() {
   };
 }
 
-export async function getPipelineBoard() {
+export async function getPipelineBoard(userId: string) {
   const opportunities = await prisma.opportunity.findMany({
+    where: { userId },
     include: opportunityInclude,
     orderBy: { updatedAt: "desc" },
   });
 
-  const profile = await getActiveProfileForMatching();
+  const profile = await getActiveProfileForMatching(userId);
   return opportunities.map((opp) => ({
     ...opp,
     profileMatch: profile
@@ -245,24 +256,25 @@ export function estimateTimeMinutes(effortLevel: string, custom?: number): numbe
 export async function getRelatedOpportunities(
   opportunityId: string,
   category: string,
-  limit = 5
+  userId: string,
+  limit = 5,
 ) {
   return prisma.opportunity.findMany({
-    where: { category: category as never, id: { not: opportunityId } },
+    where: { userId, category: category as never, id: { not: opportunityId } },
     include: opportunityInclude,
     take: limit,
     orderBy: { score: { totalScore: "desc" } },
   });
 }
 
-export async function getCalendarEvents(month?: Date) {
+export async function getCalendarEvents(userId: string, month?: Date) {
   const base = month ?? new Date();
   const start = new Date(base.getFullYear(), base.getMonth(), 1);
   const end = new Date(base.getFullYear(), base.getMonth() + 1, 0, 23, 59, 59);
 
   const [deadlines, reminders] = await Promise.all([
     prisma.opportunity.findMany({
-      where: { deadline: { gte: start, lte: end } },
+      where: { userId, deadline: { gte: start, lte: end } },
       select: {
         id: true,
         title: true,
@@ -272,7 +284,11 @@ export async function getCalendarEvents(month?: Date) {
       },
     }),
     prisma.reminder.findMany({
-      where: { dueAt: { gte: start, lte: end }, isCompleted: false },
+      where: {
+        isCompleted: false,
+        dueAt: { gte: start, lte: end },
+        opportunity: { userId },
+      },
       include: { opportunity: { select: { id: true, title: true, category: true } } },
     }),
   ]);

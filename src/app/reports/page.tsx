@@ -1,4 +1,5 @@
 import { generateReports } from "@/lib/services/reports";
+import { resolveUserId } from "@/lib/auth/scoping";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency } from "@/lib/utils";
 import { CATEGORY_LABELS } from "@/lib/constants";
@@ -6,7 +7,8 @@ import { CATEGORY_LABELS } from "@/lib/constants";
 export const dynamic = "force-dynamic";
 
 export default async function ReportsPage() {
-  const reports = await generateReports();
+  const userId = await resolveUserId();
+  const reports = await generateReports(userId);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 space-y-6">

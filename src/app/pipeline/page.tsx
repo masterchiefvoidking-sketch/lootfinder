@@ -1,10 +1,12 @@
+import { resolveUserId } from "@/lib/auth/scoping";
 import { getPipelineBoard } from "@/lib/services/command-center";
 import { PipelineBoard } from "@/components/command-center/pipeline-board";
 
 export const dynamic = "force-dynamic";
 
 export default async function PipelinePage() {
-  const opportunities = await getPipelineBoard();
+  const userId = await resolveUserId();
+  const opportunities = await getPipelineBoard(userId);
 
   return (
     <div className="mx-auto max-w-[100vw] px-4 py-6 space-y-4">

@@ -40,7 +40,7 @@ import {
   processFileImport,
 } from "./imports";
 import {
-  encryptCredential,
+  hashCredentialFingerprint,
   requiresExplicitApproval,
   isWritePermission,
   SECURITY_PRINCIPLES,
@@ -287,9 +287,8 @@ describe("File import processing", () => {
 });
 
 describe("Security", () => {
-  it("encrypts credentials with fingerprint", () => {
-    const { encrypted, fingerprint } = encryptCredential("secret-api-key");
-    expect(encrypted).toContain(":");
+  it("hashes credential fingerprints without storing secrets", () => {
+    const fingerprint = hashCredentialFingerprint("secret-api-key");
     expect(fingerprint).toHaveLength(16);
   });
 

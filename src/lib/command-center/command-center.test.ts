@@ -22,29 +22,31 @@ describe("pipeline stages", () => {
   });
 });
 
+const TEST_USER_ID = "test-user";
+
 describe("buildWhereClause", () => {
   it("filters by keyword", () => {
-    const where = buildWhereClause({ q: "grant" });
+    const where = buildWhereClause({ q: "grant" }, TEST_USER_ID);
     expect(where.AND).toBeDefined();
   });
 
   it("filters legendary loot", () => {
-    const where = buildWhereClause({ legendaryOnly: true });
+    const where = buildWhereClause({ legendaryOnly: true }, TEST_USER_ID);
     expect(JSON.stringify(where)).toContain("90");
   });
 
   it("filters by status list", () => {
-    const where = buildWhereClause({ statuses: ["APPLYING", "WAITING"] });
+    const where = buildWhereClause({ statuses: ["APPLYING", "WAITING"] }, TEST_USER_ID);
     expect(JSON.stringify(where)).toContain("APPLYING");
   });
 
   it("filters new today", () => {
-    const where = buildWhereClause({ newToday: true });
+    const where = buildWhereClause({ newToday: true }, TEST_USER_ID);
     expect(where.AND).toBeDefined();
   });
 
   it("filters min value", () => {
-    const where = buildWhereClause({ minValue: 1000 });
+    const where = buildWhereClause({ minValue: 1000 }, TEST_USER_ID);
     expect(JSON.stringify(where)).toContain("1000");
   });
 });

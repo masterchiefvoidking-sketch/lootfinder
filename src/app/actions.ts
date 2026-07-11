@@ -1,5 +1,16 @@
 "use server";
 
+import { requireAuthContext, auditMutation } from "@/lib/auth";
+import {
+  assertOpportunityOwned,
+  assertProfileOwned,
+  assertProjectOwned,
+  assertConnectorOwned,
+  assertImportDraftOwned,
+  assertNotificationOwned,
+  assertAutomationRuleOwned,
+  assertVaultApplicationOwned,
+} from "@/lib/auth/ownership";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
@@ -126,6 +137,8 @@ import {
 import type { ImportStatus, PipelineStage } from "@/generated/prisma/client";
 
 export async function createOpportunityAction(formData: FormData) {
+  const ctx = await requireAuthContext();
+
   const raw = Object.fromEntries(formData.entries());
   const parsed = opportunitySchema.safeParse(raw);
 
@@ -133,20 +146,26 @@ export async function createOpportunityAction(formData: FormData) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
-  const opportunity = await processOpportunity(parsed.data);
+  const opportunity = await processOpportunity(parsed.data, ctx.userId);
   revalidatePath("/");
   redirect(`/opportunities/${opportunity.id}`);
 }
 
 export async function updateStatusAction(opportunityId: string, status: string) {
+  const ctx = await requireAuthContext();
+  await assertOpportunityOwned(ctx.userId, opportunityId);
+
   return updatePipelineStageAction(opportunityId, status);
 }
 
 export async function updatePipelineStageAction(opportunityId: string, status: string) {
+  const ctx = await requireAuthContext();
+  await assertOpportunityOwned(ctx.userId, opportunityId);
+
   const parsed = pipelineStageSchema.safeParse(status);
   if (!parsed.success) return { error: "Invalid status" };
 
-  await updatePipelineStage(opportunityId, parsed.data);
+  await updatePipelineStage(opportunityId, parsed.data, ctx.userId);
   revalidatePath("/");
   revalidatePath("/pipeline");
   revalidatePath(`/opportunities/${opportunityId}`);
@@ -154,8 +173,11 @@ export async function updatePipelineStageAction(opportunityId: string, status: s
 }
 
 export async function saveProfileAction(formData: FormData) {
+  const ctx = await requireAuthContext();
+
   const raw = Object.fromEntries(formData.entries());
   const profileId = formData.get("profileId");
+  if (typeof profileId === "string" && profileId) await assertProfileOwned(ctx.userId, profileId);
   const arrayFields = [
     "equipmentNeeds",
     "vehicleNeeds",
@@ -185,13 +207,15 @@ export async function saveProfileAction(formData: FormData) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
-  await upsertProfile(parsed.data, typeof profileId === "string" ? profileId : undefined);
+  await upsertProfile(parsed.data, ctx.userId, typeof profileId === "string" ? profileId : undefined);
   revalidatePath("/profile");
   revalidatePath("/");
   return { success: true };
 }
 
 export async function createProfileAction(formData: FormData) {
+  const ctx = await requireAuthContext();
+
   const profileType = formData.get("profileType");
   if (typeof profileType !== "string") return { error: "Profile type required" };
 
@@ -206,33 +230,43 @@ export async function createProfileAction(formData: FormData) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
-  const profiles = await getAllProfiles();
-  const profile = await createProfile(parsed.data, profiles.length === 0);
+  const profiles = await getAllProfiles(ctx.userId);
+  const profile = await createProfile(parsed.data, ctx.userId, profiles.length === 0);
   revalidatePath("/profile");
   return { success: true, profileId: profile.id };
 }
 
 export async function setActiveProfileAction(profileId: string) {
-  await setActiveProfile(profileId);
+  const ctx = await requireAuthContext();
+  await assertProfileOwned(ctx.userId, profileId);
+
+  await setActiveProfile(profileId, ctx.userId);
   revalidatePath("/profile");
   revalidatePath("/");
   return { success: true };
 }
 
 export async function deleteProfileAction(profileId: string) {
-  await deleteProfile(profileId);
+  const ctx = await requireAuthContext();
+  await assertProfileOwned(ctx.userId, profileId);
+
+  await deleteProfile(profileId, ctx.userId);
   revalidatePath("/profile");
   revalidatePath("/");
   return { success: true };
 }
 
 export async function markAlertReadAction(id: string) {
+  const ctx = await requireAuthContext();
+
   await markAlertRead(id);
   revalidatePath("/alerts");
   return { success: true };
 }
 
 export async function importOpportunitiesAction(jsonText: string) {
+  const ctx = await requireAuthContext();
+
   let data: unknown;
   try {
     data = JSON.parse(jsonText);
@@ -266,6 +300,7 @@ export async function importOpportunitiesAction(jsonText: string) {
         importMethod: "JSON_IMPORT",
         rawPayload: opp as unknown as Record<string, unknown>,
       },
+      ctx.userId,
       batch.id
     );
     if (isDuplicate) duplicates++;
@@ -277,6 +312,8 @@ export async function importOpportunitiesAction(jsonText: string) {
 }
 
 export async function createManualDraftAction(formData: FormData) {
+  const ctx = await requireAuthContext();
+
   const raw = Object.fromEntries(formData.entries());
   const parsed = manualDraftSchema.safeParse(raw);
   if (!parsed.success) {
@@ -287,7 +324,7 @@ export async function createManualDraftAction(formData: FormData) {
     ...parsed.data,
     importMethod: "MANUAL_ADD",
     sourceUrl: parsed.data.sourceUrl || null,
-  });
+  }, ctx.userId);
 
   revalidatePath("/sources/review");
   if (isDuplicate) {
@@ -297,6 +334,8 @@ export async function createManualDraftAction(formData: FormData) {
 }
 
 export async function createUrlCaptureAction(formData: FormData) {
+  const ctx = await requireAuthContext();
+
   const raw = Object.fromEntries(formData.entries());
   const parsed = urlCaptureSchema.safeParse(raw);
   if (!parsed.success) {
@@ -313,13 +352,15 @@ export async function createUrlCaptureAction(formData: FormData) {
     eligibility: parsed.data.eligibility ?? "",
     importMethod: "URL_CAPTURE",
     rawPayload: parsed.data as unknown as Record<string, unknown>,
-  });
+  }, ctx.userId);
 
   revalidatePath("/sources/review");
   redirect(`/sources/review/${draft.id}`);
 }
 
 export async function importCsvAction(csvText: string, filename?: string) {
+  const ctx = await requireAuthContext();
+
   const { rows, errors } = parseCsv(csvText);
   if (rows.length === 0) {
     return { error: errors[0]?.message ?? "No valid rows in CSV" };
@@ -338,6 +379,7 @@ export async function importCsvAction(csvText: string, filename?: string) {
       importMethod: "CSV_IMPORT" as const,
       rawPayload: r as unknown as Record<string, unknown>,
     })),
+    ctx.userId,
     filename
   );
 
@@ -351,6 +393,8 @@ export async function importCsvAction(csvText: string, filename?: string) {
 }
 
 export async function importNewsletterAction(text: string) {
+  const ctx = await requireAuthContext();
+
   const extracted = extractFromNewsletter(text);
   if (extracted.length === 0) {
     return { error: "No opportunities detected in newsletter text" };
@@ -373,6 +417,7 @@ export async function importNewsletterAction(text: string) {
         importMethod: "NEWSLETTER_PASTE",
         rawPayload: { ...item, confidence: item.confidence },
       },
+      ctx.userId,
       batch.id
     );
     if (isDuplicate) duplicates++;
@@ -384,11 +429,14 @@ export async function importNewsletterAction(text: string) {
 }
 
 export async function updateImportStatusAction(draftId: string, status: string) {
+  const ctx = await requireAuthContext();
+  await assertImportDraftOwned(ctx.userId, draftId);
+
   const validStatuses = ["IMPORTED", "NEEDS_REVIEW", "APPROVED", "REJECTED", "DUPLICATE", "SCAM_BAD_SOURCE"];
   if (!validStatuses.includes(status)) return { error: "Invalid status" };
 
   if (status === "APPROVED") {
-    const result = await approveImportDraft(draftId);
+    const result = await approveImportDraft(draftId, ctx.userId);
     revalidatePath("/");
     revalidatePath("/sources/review");
     if ("opportunityId" in result && result.opportunityId) {
@@ -397,15 +445,17 @@ export async function updateImportStatusAction(draftId: string, status: string) 
     return { success: true };
   }
 
-  if (status === "REJECTED") await rejectImportDraft(draftId);
-  else if (status === "SCAM_BAD_SOURCE") await markDraftScam(draftId);
-  else await updateImportStatus(draftId, status as ImportStatus);
+  if (status === "REJECTED") await rejectImportDraft(draftId, ctx.userId);
+  else if (status === "SCAM_BAD_SOURCE") await markDraftScam(draftId, ctx.userId);
+  else await updateImportStatus(draftId, status as ImportStatus, ctx.userId);
 
   revalidatePath("/sources/review");
   return { success: true };
 }
 
 export async function createSavedSearchAction(formData: FormData) {
+  const ctx = await requireAuthContext();
+
   const raw = Object.fromEntries(formData.entries());
   const parsed = savedSearchSchema.safeParse(raw);
   if (!parsed.success) {
@@ -418,6 +468,8 @@ export async function createSavedSearchAction(formData: FormData) {
 }
 
 export async function markSavedSearchCheckedAction(id: string) {
+  const ctx = await requireAuthContext();
+
   await markSavedSearchChecked(id);
   revalidatePath("/sources/saved-searches");
   return { success: true };
@@ -426,18 +478,27 @@ export async function markSavedSearchCheckedAction(id: string) {
 // --- Command Center Actions ---
 
 export async function toggleChecklistAction(id: string, opportunityId: string) {
+  const ctx = await requireAuthContext();
+  await assertOpportunityOwned(ctx.userId, opportunityId);
+
   await toggleChecklistItem(id, opportunityId);
   revalidatePath(`/opportunities/${opportunityId}`);
   return { success: true };
 }
 
 export async function addChecklistItemAction(opportunityId: string, title: string) {
+  const ctx = await requireAuthContext();
+  await assertOpportunityOwned(ctx.userId, opportunityId);
+
   await addChecklistItem(opportunityId, title);
   revalidatePath(`/opportunities/${opportunityId}`);
   return { success: true };
 }
 
 export async function deleteChecklistItemAction(id: string, opportunityId: string) {
+  const ctx = await requireAuthContext();
+  await assertOpportunityOwned(ctx.userId, opportunityId);
+
   await deleteChecklistItem(id, opportunityId);
   revalidatePath(`/opportunities/${opportunityId}`);
   return { success: true };
@@ -448,6 +509,9 @@ export async function createNoteAction(
   content: string,
   opts?: { isPinned?: boolean; isPrivate?: boolean }
 ) {
+  const ctx = await requireAuthContext();
+  await assertOpportunityOwned(ctx.userId, opportunityId);
+
   await createNote(opportunityId, content, opts);
   revalidatePath(`/opportunities/${opportunityId}`);
   return { success: true };
@@ -460,6 +524,9 @@ export async function createReminderAction(input: {
   dueAt?: string;
   recurrence?: "NONE" | "DAILY" | "WEEKLY" | "MONTHLY";
 }) {
+  const ctx = await requireAuthContext();
+  if (input.opportunityId) await assertOpportunityOwned(ctx.userId, input.opportunityId);
+
   const days = input.preset === "tomorrow" ? 1 : input.preset === "threeDays" ? 3 : input.preset === "oneWeek" ? 7 : 0;
   const dueAt = input.dueAt ? new Date(input.dueAt) : offsetDueDate(days || 1);
   await createReminder({
@@ -474,6 +541,9 @@ export async function createReminderAction(input: {
 }
 
 export async function addLinkAttachmentAction(opportunityId: string, linkUrl: string, filename: string) {
+  const ctx = await requireAuthContext();
+  await assertOpportunityOwned(ctx.userId, opportunityId);
+
   await addLinkAttachment(opportunityId, linkUrl, filename);
   revalidatePath(`/opportunities/${opportunityId}`);
   return { success: true };
@@ -487,53 +557,79 @@ function revalidateAll() {
 }
 
 export async function batchArchiveAction(ids: string[]) {
+  const ctx = await requireAuthContext();
+  for (const id of ids) await assertOpportunityOwned(ctx.userId, id);
+
   await batchArchive(ids);
   revalidateAll();
   return { success: true };
 }
 
 export async function batchRescoreAction(ids: string[]) {
+  const ctx = await requireAuthContext();
+  for (const id of ids) await assertOpportunityOwned(ctx.userId, id);
+
   await batchRescore(ids);
   revalidateAll();
   return { success: true };
 }
 
 export async function batchReminderAction(ids: string[]) {
+  const ctx = await requireAuthContext();
+  for (const id of ids) await assertOpportunityOwned(ctx.userId, id);
+
   await batchCreateReminder(ids, 3);
   revalidateAll();
   return { success: true };
 }
 
 export async function batchStageAction(ids: string[], stage: PipelineStage) {
+  const ctx = await requireAuthContext();
+  for (const id of ids) await assertOpportunityOwned(ctx.userId, id);
+
   await batchUpdateStage(ids, stage);
   revalidateAll();
   return { success: true };
 }
 
 export async function batchTagsAction(ids: string[], tags: string[]) {
+  const ctx = await requireAuthContext();
+  for (const id of ids) await assertOpportunityOwned(ctx.userId, id);
+
   await batchAssignTags(ids, tags);
   revalidateAll();
   return { success: true };
 }
 
 export async function saveFilterAction(name: string, filters: Record<string, unknown>) {
+  const ctx = await requireAuthContext();
+
   await saveOpportunityFilter(name, filters);
   revalidatePath("/");
   return { success: true };
 }
 
 export async function rerunAnalysisAction(opportunityId: string) {
+  const ctx = await requireAuthContext();
+  await assertOpportunityOwned(ctx.userId, opportunityId);
+
   const analysis = await runOpportunityAnalysis(opportunityId);
   revalidatePath(`/opportunities/${opportunityId}`);
   return { success: true, analysis };
 }
 
 export async function recordOpenedAction(opportunityId: string) {
+  const ctx = await requireAuthContext();
+  await assertOpportunityOwned(ctx.userId, opportunityId);
+
   await recordInteraction("OPENED", { opportunityId });
   return { success: true };
 }
 
 export async function submitFeedbackAction(opportunityId: string, rating: string) {
+  const ctx = await requireAuthContext();
+  await assertOpportunityOwned(ctx.userId, opportunityId);
+
   const valid = ["VERY_HELPFUL", "HELPFUL", "NEUTRAL", "NOT_HELPFUL", "IRRELEVANT"];
   if (!valid.includes(rating)) return { error: "Invalid rating" };
   const result = await submitRecommendationFeedback(opportunityId, rating as FeedbackRating);
@@ -547,6 +643,9 @@ export async function recordOutcomeAction(
   outcome: string,
   data: { customLabel?: string; valueCaptured?: number; timeInvestedMinutes?: number; notes?: string } = {}
 ) {
+  const ctx = await requireAuthContext();
+  await assertOpportunityOwned(ctx.userId, opportunityId);
+
   const valid = [
     "APPLIED", "APPROVED", "DENIED", "EXPIRED", "MISSED_DEADLINE",
     "WITHDRAWN", "COMPLETED", "REDEEMED", "PURCHASED", "IGNORED", "CUSTOM",
@@ -559,40 +658,54 @@ export async function recordOutcomeAction(
 }
 
 export async function pauseLearningAction(paused: boolean) {
+  const ctx = await requireAuthContext();
+
   await pauseLearning(paused);
   revalidatePath("/intelligence");
   return { success: true };
 }
 
 export async function toggleLearningAction(enabled: boolean) {
+  const ctx = await requireAuthContext();
+
   await setLearningEnabled(enabled);
   revalidatePath("/intelligence");
   return { success: true };
 }
 
 export async function resetLearningAction() {
+  const ctx = await requireAuthContext();
+
   await resetLearning();
   revalidatePath("/intelligence");
   return { success: true };
 }
 
 export async function resetPreferencesAction() {
+  const ctx = await requireAuthContext();
+
   await resetPreferencesOnly();
   revalidatePath("/intelligence");
   return { success: true };
 }
 
 export async function exportLearningAction(includeHistory = false) {
+  const ctx = await requireAuthContext();
+
   return exportLearningData(includeHistory);
 }
 
 export async function importLearningAction(json: string) {
+  const ctx = await requireAuthContext();
+
   const result = await importLearningData(json);
   revalidatePath("/intelligence");
   return result;
 }
 
 export async function createGoalAction(goalType: string, title: string) {
+  const ctx = await requireAuthContext();
+
   const valid = [
     "FIND_GRANT_MONTHLY", "REDUCE_PAPERWORK", "FOCUS_LOCAL",
     "MIN_VALUE_THRESHOLD", "LIMIT_APPLICATIONS_WEEKLY", "INCREASE_SAVINGS", "CUSTOM",
@@ -604,6 +717,8 @@ export async function createGoalAction(goalType: string, title: string) {
 }
 
 export async function deleteGoalAction(id: string) {
+  const ctx = await requireAuthContext();
+
   await deleteGoal(id);
   revalidatePath("/intelligence");
   return { success: true };
@@ -626,7 +741,9 @@ export async function createAutomationRuleAction(data: {
   action: string;
   actionValue?: string;
 }) {
-  await createAutomationRule({
+  const ctx = await requireAuthContext();
+
+  await createAutomationRule(ctx.userId, {
     name: data.name,
     trigger: data.trigger as AutomationRuleTrigger,
     triggerValue: data.triggerValue,
@@ -638,13 +755,19 @@ export async function createAutomationRuleAction(data: {
 }
 
 export async function toggleAutomationRuleAction(id: string, isActive: boolean) {
-  await toggleAutomationRule(id, isActive);
+  const ctx = await requireAuthContext();
+  await assertAutomationRuleOwned(ctx.userId, id);
+
+  await toggleAutomationRule(id, isActive, ctx.userId);
   revalidateAutomations();
   return { success: true };
 }
 
 export async function deleteAutomationRuleAction(id: string) {
-  await deleteAutomationRule(id);
+  const ctx = await requireAuthContext();
+  await assertAutomationRuleOwned(ctx.userId, id);
+
+  await deleteAutomationRule(id, ctx.userId);
   revalidateAutomations();
   return { success: true };
 }
@@ -655,6 +778,8 @@ export async function createScheduledCheckAction(data: {
   checkMethod: string;
   customDays?: number;
 }) {
+  const ctx = await requireAuthContext();
+
   try {
     await createScheduledCheck({
       sourceId: data.sourceId,
@@ -670,18 +795,25 @@ export async function createScheduledCheckAction(data: {
 }
 
 export async function runAutomationCycleAction() {
-  const result = await runAutomationCycle();
+  const ctx = await requireAuthContext();
+
+  const result = await runAutomationCycle(ctx.userId);
   revalidateAutomations();
   return { success: true, result };
 }
 
 export async function markNotificationReadAction(id: string) {
+  const ctx = await requireAuthContext();
+  await assertNotificationOwned(ctx.userId, id);
+
   await markNotificationRead(id);
   revalidatePath("/automations/notifications");
   return { success: true };
 }
 
 export async function resolveApprovalAction(id: string, status: "APPROVED" | "REJECTED") {
+  const ctx = await requireAuthContext();
+
   await resolveApprovalRequest(id, status);
   revalidateAutomations();
   return { success: true };
@@ -693,7 +825,9 @@ export async function updateAutomationSettingsAction(data: {
   notificationCooldownMin?: number;
   suppressDuplicates?: boolean;
 }) {
-  await updateAutomationSettings(data);
+  const ctx = await requireAuthContext();
+
+  await updateAutomationSettings(ctx.userId, data);
   revalidateAutomations();
   return { success: true };
 }
@@ -716,6 +850,8 @@ export async function submitSourceDiscoveryAction(data: {
   city?: string;
   organization?: string;
 }) {
+  const ctx = await requireAuthContext();
+
   const result = await submitSourceForReview({
     name: data.name,
     url: data.url,
@@ -736,18 +872,24 @@ export async function submitSourceDiscoveryAction(data: {
 }
 
 export async function approveSourceReviewAction(reviewId: string) {
+  const ctx = await requireAuthContext();
+
   await approveSourceReview(reviewId);
   revalidateSourceIntelligence();
   return { success: true };
 }
 
 export async function rejectSourceReviewAction(reviewId: string, notes?: string) {
+  const ctx = await requireAuthContext();
+
   await rejectSourceReview(reviewId, notes);
   revalidateSourceIntelligence();
   return { success: true };
 }
 
 export async function refreshSourceMetricsAction() {
+  const ctx = await requireAuthContext();
+
   const count = await refreshAllSourceMetrics();
   revalidateSourceIntelligence();
   return { success: true, count };
@@ -758,10 +900,14 @@ function revalidateWealth() {
 }
 
 export async function exportWealthAction(format: "csv" | "tax" = "csv") {
+  const ctx = await requireAuthContext();
+
   return generateWealthExport(undefined, format);
 }
 
 export async function confirmIncomeAction(id: string) {
+  const ctx = await requireAuthContext();
+
   await confirmIncome(id);
   revalidateWealth();
   return { success: true };
@@ -774,6 +920,9 @@ export async function recordIncomeAction(data: {
   status?: string;
   sourceName?: string;
 }) {
+  const ctx = await requireAuthContext();
+  if (data.opportunityId) await assertOpportunityOwned(ctx.userId, data.opportunityId);
+
   const validCategories = [
     "GRANT", "REBATE_PAID", "CASH_REWARD", "REFERRAL_BONUS", "BUSINESS_INCENTIVE",
     "TAX_REFUND", "GOVERNMENT_ASSISTANCE", "SCHOLARSHIP", "INSURANCE_REIMBURSEMENT", "OTHER",
@@ -797,6 +946,9 @@ export async function recordSavingsAction(data: {
   status?: string;
   description?: string;
 }) {
+  const ctx = await requireAuthContext();
+  if (data.opportunityId) await assertOpportunityOwned(ctx.userId, data.opportunityId);
+
   const validCategories = [
     "COUPON", "DISCOUNT_CODE", "CASHBACK", "PRICE_DROP", "NEGOTIATED_SAVINGS",
     "UTILITY_INCENTIVE", "ENERGY_REBATE", "MANUFACTURER_PROMOTION", "OTHER",
@@ -814,6 +966,8 @@ export async function recordSavingsAction(data: {
 }
 
 export async function refreshWealthSnapshotAction() {
+  const ctx = await requireAuthContext();
+
   await refreshWealthSnapshot();
   revalidateWealth();
   return { success: true };
@@ -827,6 +981,8 @@ function revalidateMarketplace() {
 }
 
 export async function saveListingAction(listingId: string) {
+  const ctx = await requireAuthContext();
+
   await saveListing(listingId);
   revalidateMarketplace();
   return { success: true };
@@ -841,6 +997,8 @@ export async function createWishlistAction(data: {
   preferredBrands?: string[];
   savingsThreshold?: number;
 }) {
+  const ctx = await requireAuthContext();
+
   await createWishlist({
     name: data.name,
     keywords: data.keywords,
@@ -855,12 +1013,16 @@ export async function createWishlistAction(data: {
 }
 
 export async function markPriceAlertReadAction(alertId: string) {
+  const ctx = await requireAuthContext();
+
   await markPriceAlertRead(alertId);
   revalidateMarketplace();
   return { success: true };
 }
 
 export async function addListingNoteAction(listingId: string, content: string, noteType?: string) {
+  const ctx = await requireAuthContext();
+
   await addListingNote(listingId, content, noteType);
   revalidatePath(`/marketplace/${listingId}`);
   return { success: true };
@@ -878,6 +1040,8 @@ export async function createProjectAction(data: {
   isBusiness?: boolean;
   description?: string;
 }) {
+  const ctx = await requireAuthContext();
+
   const validTypes = [
     "BUSINESS_STARTUP", "BUSINESS_EXPANSION", "EQUIPMENT_PURCHASE", "VEHICLE_PURCHASE",
     "FLEET_EXPANSION", "HOME_RENOVATION", "ENERGY_EFFICIENCY", "SOLAR", "HVAC",
@@ -900,12 +1064,17 @@ export async function createProjectAction(data: {
 }
 
 export async function toggleDocumentAction(docId: string, isCompleted: boolean) {
+  const ctx = await requireAuthContext();
+
   await toggleDocumentComplete(docId, isCompleted);
   revalidateFunding();
   return { success: true };
 }
 
 export async function exportFundingAction(projectId: string, format: "csv" | "summary" = "csv") {
+  const ctx = await requireAuthContext();
+  await assertProjectOwned(ctx.userId, projectId);
+
   return generateFundingExport(projectId, format);
 }
 
@@ -919,6 +1088,8 @@ export async function uploadDocumentAction(data: {
   expirationDate?: string;
   tags?: string[];
 }) {
+  const ctx = await requireAuthContext();
+
   await uploadDocument({
     title: data.title,
     docType: data.docType as Parameters<typeof uploadDocument>[0]["docType"],
@@ -930,6 +1101,9 @@ export async function uploadDocumentAction(data: {
 }
 
 export async function setUserApprovalAction(applicationId: string, approved: boolean) {
+  const ctx = await requireAuthContext();
+  await assertVaultApplicationOwned(ctx.userId, applicationId);
+
   await setUserApproval(applicationId, approved);
   revalidatePath(`/vault/${applicationId}`);
   revalidateVault();
@@ -937,6 +1111,9 @@ export async function setUserApprovalAction(applicationId: string, approved: boo
 }
 
 export async function applyReusableAnswersAction(applicationId: string) {
+  const ctx = await requireAuthContext();
+  await assertVaultApplicationOwned(ctx.userId, applicationId);
+
   await applyReusableAnswers(applicationId);
   revalidatePath(`/vault/${applicationId}`);
   return { success: true };
@@ -948,6 +1125,9 @@ export async function exportBundleAction(
   includeSensitive: boolean,
   userConfirmed: boolean
 ) {
+  const ctx = await requireAuthContext();
+  await assertVaultApplicationOwned(ctx.userId, applicationId);
+
   const result = await createExportBundleForApplication(
     applicationId,
     format,
@@ -972,6 +1152,8 @@ export async function saveOpportunitySearchAction(data: {
   notes?: string;
   tags?: string[];
 }) {
+  const ctx = await requireAuthContext();
+
   await saveOpportunitySearch({
     name: data.name,
     query: data.query,
@@ -985,6 +1167,8 @@ export async function saveOpportunitySearchAction(data: {
 }
 
 export async function deleteSearchHistoryAction() {
+  const ctx = await requireAuthContext();
+
   await deleteSearchHistory();
   revalidatePath("/discover/history");
 }
@@ -994,6 +1178,9 @@ export async function recordSearchInteractionAction(
   action: "VIEWED" | "SAVED" | "IGNORED" | "APPLIED",
   query?: string
 ) {
+  const ctx = await requireAuthContext();
+  await assertOpportunityOwned(ctx.userId, opportunityId);
+
   await recordResultInteraction(opportunityId, action, query);
   revalidateDiscover();
   return { success: true };
@@ -1011,6 +1198,8 @@ export async function createPlannerProjectAction(data: {
   location?: string;
   targetCompletionDate?: string;
 }) {
+  const ctx = await requireAuthContext();
+
   const project = await createPlannerProject({
     name: data.name,
     projectType: data.projectType as ProjectType,
@@ -1024,6 +1213,10 @@ export async function createPlannerProjectAction(data: {
 }
 
 export async function linkOpportunityToProjectAction(projectId: string, opportunityId: string) {
+  const ctx = await requireAuthContext();
+  await assertProjectOwned(ctx.userId, projectId);
+  await assertOpportunityOwned(ctx.userId, opportunityId);
+
   const result = await linkOpportunityToPlanner(projectId, opportunityId, "ADDED");
   if ("error" in result) return { error: result.error };
   revalidatePath(`/projects/${projectId}`);
@@ -1032,6 +1225,9 @@ export async function linkOpportunityToProjectAction(projectId: string, opportun
 }
 
 export async function completeProjectTaskAction(taskId: string, projectId: string) {
+  const ctx = await requireAuthContext();
+  await assertProjectOwned(ctx.userId, projectId);
+
   await updateProjectTask(taskId, { status: "COMPLETED" });
   revalidatePath(`/projects/${projectId}`);
   return { success: true };
@@ -1042,12 +1238,17 @@ export async function generateProjectReportAction(
   reportType: ProjectReportType,
   format: "csv" | "text" | "json" = "csv"
 ) {
+  const ctx = await requireAuthContext();
+  await assertProjectOwned(ctx.userId, projectId);
+
   const result = await generatePlannerReport(projectId, reportType, format);
   if ("error" in result) return { error: result.error };
   return { success: true, content: result.content };
 }
 
 export async function dismissEccNotificationAction(id: string) {
+  const ctx = await requireAuthContext();
+
   const { dismissNotification } = await import("@/lib/services/ecc");
   await dismissNotification(id);
   revalidatePath("/");
@@ -1055,6 +1256,8 @@ export async function dismissEccNotificationAction(id: string) {
 }
 
 export async function snoozeEccNotificationAction(id: string, hours: number) {
+  const ctx = await requireAuthContext();
+
   const { snoozeNotification } = await import("@/lib/services/ecc");
   const until = new Date(Date.now() + hours * 60 * 60 * 1000);
   await snoozeNotification(id, until);
@@ -1066,6 +1269,8 @@ export async function resolveEccDecisionAction(
   id: string,
   status: "APPROVED" | "REJECTED" | "DEFERRED"
 ) {
+  const ctx = await requireAuthContext();
+
   const { resolveDecision } = await import("@/lib/services/ecc");
   await resolveDecision(id, status);
   revalidatePath("/");
@@ -1074,6 +1279,8 @@ export async function resolveEccDecisionAction(
 }
 
 export async function saveEccWidgetLayoutAction(layout: string) {
+  const ctx = await requireAuthContext();
+
   const { saveWidgetLayout } = await import("@/lib/services/ecc");
   const widgets = JSON.parse(layout);
   await saveWidgetLayout(widgets);
@@ -1082,33 +1289,43 @@ export async function saveEccWidgetLayoutAction(layout: string) {
 }
 
 export async function connectIntegrationAction(registryId: string) {
+  const ctx = await requireAuthContext();
+
   const { connectIntegration } = await import("@/lib/services/connectors");
-  await connectIntegration(registryId);
+  await connectIntegration(registryId, ctx.userId);
   revalidatePath("/integrations");
   revalidatePath("/integrations/permissions");
   return { success: true };
 }
 
 export async function revokeIntegrationAction(connectorId: string) {
+  const ctx = await requireAuthContext();
+  await assertConnectorOwned(ctx.userId, connectorId);
+
   const { revokeIntegration } = await import("@/lib/services/connectors");
-  await revokeIntegration(connectorId);
+  await revokeIntegration(connectorId, ctx.userId);
   revalidatePath("/integrations");
   revalidatePath("/integrations/permissions");
   return { success: true };
 }
 
 export async function runConnectorSyncAction(connectorId: string) {
+  const ctx = await requireAuthContext();
+  await assertConnectorOwned(ctx.userId, connectorId);
+
   const { runConnectorSync } = await import("@/lib/services/connectors");
-  const result = await runConnectorSync(connectorId, "manual");
+  const result = await runConnectorSync(connectorId, ctx.userId, "manual");
   revalidatePath("/integrations");
   revalidatePath(`/integrations/${connectorId}`);
   return { success: true, result };
 }
 
 export async function processFileImportAction(fileName: string, content: string) {
+  const ctx = await requireAuthContext();
+
   const { processFileImportJob } = await import("@/lib/services/connectors");
   try {
-    const result = await processFileImportJob(fileName, content);
+    const result = await processFileImportJob(fileName, content, ctx.userId);
     revalidatePath("/integrations");
     revalidatePath("/integrations/import");
     revalidatePath("/sources/review");
@@ -1119,6 +1336,8 @@ export async function processFileImportAction(fileName: string, content: string)
 }
 
 export async function scanRadarAction() {
+  const ctx = await requireAuthContext();
+
   const { scanAllWatchlists } = await import("@/lib/services/radar");
   const result = await scanAllWatchlists();
   revalidatePath("/radar");
@@ -1131,6 +1350,8 @@ export async function createWatchlistAction(data: {
   description?: string;
   category?: string;
 }) {
+  const ctx = await requireAuthContext();
+
   const { createWatchlist } = await import("@/lib/services/radar");
   await createWatchlist(data);
   revalidatePath("/radar");
@@ -1147,6 +1368,8 @@ export async function updateRadarSettingsAction(updates: {
   emergencyOnly?: boolean;
   verifiedOnly?: boolean;
 }) {
+  const ctx = await requireAuthContext();
+
   const { updateRadarSettings } = await import("@/lib/services/radar");
   await updateRadarSettings(updates as Parameters<typeof updateRadarSettings>[0]);
   revalidatePath("/radar");
@@ -1155,6 +1378,9 @@ export async function updateRadarSettingsAction(updates: {
 }
 
 export async function reverifyOpportunityAction(opportunityId: string) {
+  const ctx = await requireAuthContext();
+  await assertOpportunityOwned(ctx.userId, opportunityId);
+
   const { verifyOpportunity } = await import("@/lib/services/vee");
   await verifyOpportunity(opportunityId);
   revalidatePath(`/opportunities/${opportunityId}`);
@@ -1168,6 +1394,9 @@ export async function submitVerificationFeedbackAction(data: {
   description?: string;
   submittedUrl?: string;
 }) {
+  const ctx = await requireAuthContext();
+  await assertOpportunityOwned(ctx.userId, data.opportunityId);
+
   const { submitVerificationFeedback } = await import("@/lib/services/vee");
   await submitVerificationFeedback({
     opportunityId: data.opportunityId,

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { resolveUserId } from "@/lib/auth/scoping";
 import { getOpportunityById, getOpportunityMatch } from "@/lib/services/opportunity";
 import { getActiveProfile } from "@/lib/services/profile";
 import { getRelatedOpportunities, estimateTimeMinutes } from "@/lib/services/command-center";
@@ -38,19 +39,20 @@ export default async function OpportunityDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const opportunity = await getOpportunityById(id);
+  const userId = await resolveUserId();
+  const opportunity = await getOpportunityById(id, userId);
   if (!opportunity) notFound();
 
   if (opportunity.checklistItems.length === 0) {
     await seedChecklistForOpportunity(id);
-    const refreshed = await getOpportunityById(id);
+    const refreshed = await getOpportunityById(id, userId);
     if (refreshed) Object.assign(opportunity, refreshed);
   }
 
   const [profileMatch, activeProfile, related, analysis, intelligence, evidencePanel] = await Promise.all([
-    getOpportunityMatch(id),
-    getActiveProfile(),
-    getRelatedOpportunities(id, opportunity.category),
+    getOpportunityMatch(id, userId),
+    getActiveProfile(userId),
+    getRelatedOpportunities(id, opportunity.category, userId),
     getOrRunAnalysis(id),
     getExplanationForOpportunity(id),
     getEvidencePanel(id),

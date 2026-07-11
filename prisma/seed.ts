@@ -14,6 +14,8 @@ import { seedConnectorHub } from "@/lib/services/connectors";
 import { seedRadarData } from "@/lib/services/radar";
 import { seedVeeData } from "@/lib/services/vee";
 import type { OpportunityFormData } from "@/lib/validations";
+import { ensureSeedUser } from "@/lib/auth/seed-user";
+import { setTestAuthPrincipal } from "@/lib/auth/session";
 
 const sources = [
   { name: "SBA.gov", type: "SBA" as const, url: "https://www.sba.gov", isVerified: true, category: "BUSINESS_FUNDING" as const, collectionMethod: "RSS_FEED" as const, trustLevel: "VERIFIED" as const, geographicScope: "United States", connectorId: "sba-resources" },
@@ -151,6 +153,15 @@ const demoOpportunities: OpportunityFormData[] = [
 async function main() {
   console.log("Seeding LootFinder database...");
 
+  const seedUser = await ensureSeedUser();
+  const userId = seedUser.id;
+  setTestAuthPrincipal({
+    userId,
+    email: seedUser.email,
+    role: seedUser.role,
+    name: seedUser.name ?? undefined,
+  });
+
   await prisma.alert.deleteMany();
   await prisma.actionStep.deleteMany();
   await prisma.riskFlag.deleteMany();
@@ -187,7 +198,7 @@ async function main() {
   const sbaSource = createdSources.find((s) => s.type === "SBA");
   const govSource = createdSources.find((s) => s.type === "GOVDEALS");
 
-  await seedDefaultProfilesIfEmpty();
+  await seedDefaultProfilesIfEmpty(userId);
 
   // Enrich construction profile with demo data
   const constructionProfile = await prisma.userProfile.findFirst({
@@ -230,7 +241,7 @@ async function main() {
   });
 
   for (const opp of enrichedOpportunities) {
-    await processOpportunity(opp);
+    await processOpportunity(opp, userId);
   }
 
   await prisma.importBatch.create({
@@ -257,6 +268,7 @@ async function main() {
 
   await prisma.importDraft.create({
     data: {
+      userId,
       title: "Pending Review — Local Tool Supplier Clearance",
       category: "TOOLS_EQUIPMENT",
       summary: "Imported via newsletter paste. 30% off contractor-grade tools while supplies last.",
@@ -276,18 +288,18 @@ async function main() {
   console.log(`Seeded ${demoOpportunities.length} opportunities, ${createdSources.length} sources, 5 profiles, 1 saved search, 1 review draft.`);
 
   await prisma.intelligenceSettings.upsert({
-    where: { id: "default" },
-    create: { id: "default" },
+    where: { userId },
+    create: { userId },
     update: {},
   });
   await prisma.learnedPreferences.upsert({
-    where: { id: "default" },
-    create: { id: "default" },
+    where: { userId },
+    create: { userId },
     update: {},
   });
   await prisma.automationSettings.upsert({
-    where: { id: "default" },
-    create: { id: "default" },
+    where: { userId },
+    create: { userId },
     update: {},
   });
 
@@ -301,7 +313,7 @@ async function main() {
   await seedPlannerProjects();
   await seedOinData();
   await seedEccData();
-  await seedConnectorHub();
+  await seedConnectorHub(userId);
   await seedRadarData();
   await seedVeeData();
 }

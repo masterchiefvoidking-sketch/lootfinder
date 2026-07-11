@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { resolveUserId } from "@/lib/auth/scoping";
 import { getIntegrationHubDashboard } from "@/lib/services/connectors";
 import { PERMISSION_LABELS } from "@/lib/connectors";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,7 +10,8 @@ import { Shield, ArrowLeft } from "lucide-react";
 export const dynamic = "force-dynamic";
 
 export default async function PermissionsPage() {
-  const hub = await getIntegrationHubDashboard();
+  const userId = await resolveUserId();
+  const hub = await getIntegrationHubDashboard(userId);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 space-y-6">

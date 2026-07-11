@@ -1,3 +1,4 @@
+import { resolveUserId } from "@/lib/auth/scoping";
 import { getPendingApprovals } from "@/lib/services/automation";
 import { AutomationNav } from "@/components/automation/automation-nav";
 import { ApprovalQueue } from "@/components/automation/approval-queue";
@@ -7,7 +8,8 @@ import { Shield } from "lucide-react";
 export const dynamic = "force-dynamic";
 
 export default async function ApprovalsPage() {
-  const approvals = await getPendingApprovals();
+  const userId = await resolveUserId();
+  const approvals = await getPendingApprovals(userId);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 space-y-6">

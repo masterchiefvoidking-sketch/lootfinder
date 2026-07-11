@@ -1,3 +1,4 @@
+import { resolveUserId } from "@/lib/auth/scoping";
 import { getAutomationSettings } from "@/lib/services/automation";
 import { AutomationNav } from "@/components/automation/automation-nav";
 import { ReminderSettingsForm } from "@/components/automation/reminder-settings-form";
@@ -5,7 +6,8 @@ import { ReminderSettingsForm } from "@/components/automation/reminder-settings-
 export const dynamic = "force-dynamic";
 
 export default async function ReminderSettingsPage() {
-  const settings = await getAutomationSettings();
+  const userId = await resolveUserId();
+  const settings = await getAutomationSettings(userId);
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 space-y-6">

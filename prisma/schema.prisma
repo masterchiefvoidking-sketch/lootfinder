@@ -7,6 +7,95 @@ datasource db {
   provider = "sqlite"
 }
 
+// --- Authentication ---
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  passwordHash  String?
+  role          UserRole  @default(USER)
+  image         String?
+  accounts      Account[]
+  sessions      Session[]
+  profiles      UserProfile[]
+  opportunities Opportunity[]
+  savedLoot     SavedLoot[]
+  projects      Project[]
+  connectors    Connector[]
+  automationRules AutomationRule[]
+  notifications Notification[]
+  importDrafts  ImportDraft[]
+  savedFilters  SavedOpportunityFilter[]
+  intelligenceSettings IntelligenceSettings?
+  learnedPreferences   LearnedPreferences?
+  automationSettings   AutomationSettings?
+  securityAuditEvents  SecurityAuditEvent[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([email])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model SecurityAuditEvent {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  targetType String   @default("")
+  targetId   String   @default("")
+  outcome    String   @default("success")
+  metadata   String   @default("{}")
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+  @@index([outcome, createdAt])
+}
+
 // --- Enums ---
 
 enum OpportunityCategory {
@@ -931,6 +1020,8 @@ enum ImportStatus {
 
 model UserProfile {
   id                    String         @id @default(cuid())
+  userId                String
+  user                  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   name                  String         @default("")
   profileType           ProfileType    @default(PERSONAL)
   isActive              Boolean        @default(false)
@@ -990,6 +1081,9 @@ model UserProfile {
   radarRules            RadarRule[]
   radarDigests          RadarDigest[]
   radarSettings         RadarSettings?
+
+  @@index([userId, isActive])
+  @@index([userId])
 }
 
 model Source {
@@ -1054,6 +1148,8 @@ model Source {
 
 model Opportunity {
   id                    String              @id @default(cuid())
+  userId                String
+  user                  User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   title                 String
   category              OpportunityCategory
   summary               String
@@ -1134,6 +1230,10 @@ model Opportunity {
   estimatedTimeMinutes  Int                 @default(0)
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
+
+  @@index([userId])
+  @@index([userId, createdAt])
+  @@index([userId, category])
 }
 
 model OpportunityScore {
@@ -1188,12 +1288,17 @@ model ActionStep {
 
 model SavedLoot {
   id            String        @id @default(cuid())
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   opportunityId String        @unique
   opportunity   Opportunity   @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
   status        PipelineStage @default(NEW)
   notes         String        @default("")
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
+
+  @@index([userId, status])
+  @@index([userId])
 }
 
 model Alert {
@@ -1231,6 +1336,8 @@ model ImportBatch {
 
 model ImportDraft {
   id                      String              @id @default(cuid())
+  userId                  String
+  user                    User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   title                   String
   category                OpportunityCategory @default(FREEBIES)
   summary                 String              @default("")
@@ -1256,6 +1363,9 @@ model ImportDraft {
   importBatch             ImportBatch?        @relation(fields: [importBatchId], references: [id])
   createdAt               DateTime            @default(now())
   updatedAt               DateTime            @updatedAt
+
+  @@index([userId])
+  @@index([userId, importStatus])
 }
 
 model SavedSearch {
@@ -1369,10 +1479,14 @@ model RequiredDocument {
 
 model SavedOpportunityFilter {
   id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   name      String
   filters   String   @default("{}")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }
 
 model OpportunityAnalysis {
@@ -1391,7 +1505,9 @@ model OpportunityAnalysis {
 }
 
 model IntelligenceSettings {
-  id                 String   @id @default("default")
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   learningEnabled    Boolean  @default(true)
   learningPaused     Boolean  @default(false)
   disabledSignals    String   @default("[]")
@@ -1401,7 +1517,9 @@ model IntelligenceSettings {
 }
 
 model LearnedPreferences {
-  id                        String              @id @default("default")
+  id                        String              @id @default(cuid())
+  userId                    String              @unique
+  user                      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   favoriteCategories        String              @default("{}")
   favoriteSources           String              @default("{}")
   preferredValueMin         Float               @default(0)
@@ -1471,7 +1589,9 @@ model IntelligenceGoal {
 }
 
 model AutomationSettings {
-  id                      String   @id @default("default")
+  id                      String   @id @default(cuid())
+  userId                  String   @unique
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   automationEnabled       Boolean  @default(true)
   deadlineReminderDays    String   @default("[7,3,1,0]")
   notificationCooldownMin Int      @default(60)
@@ -1481,6 +1601,8 @@ model AutomationSettings {
 
 model AutomationRule {
   id          String                @id @default(cuid())
+  userId      String
+  user        User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   name        String
   description String                @default("")
   trigger     AutomationRuleTrigger
@@ -1492,7 +1614,8 @@ model AutomationRule {
   createdAt   DateTime              @default(now())
   updatedAt   DateTime              @updatedAt
 
-  @@index([isActive, priority])
+  @@index([userId, isActive, priority])
+  @@index([userId])
 }
 
 model AutomationRun {
@@ -1531,6 +1654,8 @@ model AutomationEvent {
 
 model Notification {
   id            String           @id @default(cuid())
+  userId        String
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   type          NotificationType
   title         String
   message       String
@@ -1541,6 +1666,7 @@ model Notification {
   isSuppressed  Boolean          @default(false)
   createdAt     DateTime         @default(now())
 
+  @@index([userId, isRead, createdAt])
   @@index([isRead, createdAt])
   @@index([type])
 }
@@ -2130,6 +2256,8 @@ model ListingAnalytics {
 
 model Project {
   id                    String          @id @default(cuid())
+  userId                String
+  user                  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   profileId             String?
   profile               UserProfile?    @relation(fields: [profileId], references: [id], onDelete: SetNull)
   name                  String
@@ -2170,6 +2298,8 @@ model Project {
   reports               ProjectReport[]
 
   @@index([profileId, status])
+  @@index([userId, status])
+  @@index([userId])
   @@index([projectType])
 }
 
@@ -2346,7 +2476,7 @@ model VaultDocument {
   notes              String                     @default("")
   tags               String                     @default("[]")
   currentVersion     Int                        @default(1)
-  isEncryptedReady   Boolean                    @default(true)
+  encryptionImplemented Boolean                    @default(false)
   createdAt          DateTime                   @default(now())
   updatedAt          DateTime                   @updatedAt
   versions           DocumentVersion[]
@@ -3337,6 +3467,8 @@ enum SyncConflictResolution {
 
 model Connector {
   id                 String                 @id @default(cuid())
+  userId             String
+  user               User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   profileId          String?
   profile            UserProfile?           @relation(fields: [profileId], references: [id], onDelete: SetNull)
   registryId         String                 @default("")
@@ -3366,6 +3498,8 @@ model Connector {
   mappingRules       MappingRule[]
 
   @@index([profileId, status])
+  @@index([userId, status])
+  @@index([userId])
   @@index([registryId])
   @@index([category])
 }
@@ -3376,7 +3510,7 @@ model ConnectorCredential {
   connector       Connector @relation(fields: [connectorId], references: [id], onDelete: Cascade)
   profileId       String?
   profile         UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
-  encryptedToken  String   @default("")
+  credentialFingerprint String   @default("")
   refreshToken    String   @default("")
   tokenExpiresAt  DateTime?
   keyFingerprint  String   @default("")
