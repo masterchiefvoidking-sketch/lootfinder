@@ -11,6 +11,7 @@ import { requireProfileScope, whereProfileOwned } from "@/lib/auth/profile-scope
 import { getActiveProfileForMatching } from "./profile";
 import { getDueDashboardReminders } from "./reminders";
 import { getWealthDashboard, getWealthGoals } from "./wealth";
+import { getFinancialSummaryForProfile } from "@/lib/finance";
 import { getAutomationDashboard, getPendingApprovals } from "./automation";
 import { listActiveNotifications, dismissNotification as dismissCanonicalNotification, snoozeNotification as snoozeCanonicalNotification } from "@/lib/notifications";
 import { getPlannerDashboard } from "./planner";
@@ -31,6 +32,7 @@ import {
   filterTimeline,
   rankRisks,
   buildFinancialSnapshot,
+  buildFinancialSnapshotFromSummary,
   searchExecutive,
   mergeWidgetLayout,
   formatReportAsMarkdown,
@@ -626,9 +628,9 @@ export async function getExecutiveTimeline(limit = 100): Promise<TimelineEvent[]
 }
 
 export async function getFinancialSnapshot(profileId?: string | null): Promise<FinancialSnapshot> {
-  const { profileId: pid } = await requireProfileScope(profileId);
-  const [wealth, fundingCount, assetCount, grantTotal] = await Promise.all([
-    getWealthDashboard(pid),
+  const { userId, profileId: pid } = await requireProfileScope(profileId);
+  const [summary, fundingCount, assetCount] = await Promise.all([
+    getFinancialSummaryForProfile(userId, pid, { includeOpportunityEstimates: true }),
     prisma.vaultApplication.count({
       where: {
         status: { in: ["DRAFT", "NEEDS_DOCUMENTS", "NEEDS_REVIEW", "READY_TO_SUBMIT", "SUBMITTED", "WAITING"] },
@@ -636,31 +638,14 @@ export async function getFinancialSnapshot(profileId?: string | null): Promise<F
       },
     }),
     prisma.assetRecord.count({ where: whereProfileOwned(pid) }),
-    prisma.incomeRecord.aggregate({
-      where: {
-        category: "GRANT",
-        status: "CONFIRMED",
-        ...whereProfileOwned(pid),
-      },
-      _sum: { amount: true },
-    }),
   ]);
 
-  const confirmedValue =
-    wealth.metrics.moneyEarnedConfirmed + wealth.metrics.moneySavedConfirmed;
-  const estimatedPipeline = wealth.metrics.lifetimeValue;
-
-  return buildFinancialSnapshot({
-    confirmedValue,
-    estimatedPipelineValue: estimatedPipeline,
-    moneySaved: wealth.metrics.moneySaved,
-    moneyEarned: wealth.metrics.moneyEarned,
+  const snapshot = buildFinancialSnapshotFromSummary(summary);
+  return {
+    ...snapshot,
     assetsAcquired: assetCount,
-    fundingSecured: grantTotal._sum.amount ?? 0,
-    totalHoursInvested: wealth.metrics.hoursInvested,
     activeFundingRequests: fundingCount,
-    estimatedOutstandingValue: Math.max(0, estimatedPipeline - confirmedValue),
-  });
+  };
 }
 
 export async function getRiskCenter(profileId?: string | null): Promise<RiskItem[]> {

@@ -503,4 +503,20 @@ Generated 2026-07-11. Total queries scanned: **487**.
 | src/lib/ranking/query.ts | getOpportunityCandidates | opportunity | findMany | user-scoped | `where: { userId }` + `take` limit | OK |
 | src/lib/ranking/query.ts | getOpportunityCandidates | projectOpportunity | findMany | user-scoped | `project.userId` filter | OK |
 | src/lib/ranking/query.ts | getRankedOpportunitiesForUser | — | — | user/profile-scoped | `assertProfileOwned` | OK |
+
+## Phase 2C — Financial Query Ownership
+
+| File | Function | Model | Query Type | Ownership Scope | Enforcement | Status |
+| ---- | -------- | ----- | ---------- | --------------- | ----------- | ------ |
+| src/lib/finance/query.ts | loadFinancialValues | incomeRecord | findMany | user/profile-scoped | `profileId in owned profiles` | OK |
+| src/lib/finance/query.ts | loadFinancialValues | savingsRecord | findMany | user/profile-scoped | `profileId in owned profiles` | OK |
+| src/lib/finance/query.ts | loadFinancialValues | assetRecord | findMany | user/profile-scoped | `profileId in owned profiles` | OK |
+| src/lib/finance/query.ts | loadFinancialValues | fundingSource | findMany | user/project-scoped | `project.userId` | OK |
+| src/lib/finance/query.ts | loadFinancialValues | purchase | findMany | user/profile-scoped | profile filter | OK |
+| src/lib/finance/query.ts | loadFinancialValues | opportunityOutcome | findMany | user-scoped | `opportunity.userId` | OK |
+| src/lib/finance/query.ts | loadFinancialValues | opportunity | findMany | user-scoped | `userId` (estimates only) | OK |
+| src/lib/finance/query.ts | getFinancialSummaryForProfile | — | — | user/profile-scoped | `assertProfileOwned` | OK |
+| src/lib/finance/query.ts | getFinancialSummaryForProject | — | — | user/project-scoped | `assertProjectOwned` | OK |
+| src/lib/finance/query.ts | loadHoursInvested | opportunityOutcome | findMany | user-scoped | `opportunity.userId` | OK |
+
 - OPEN: 288

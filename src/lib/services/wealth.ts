@@ -9,7 +9,10 @@ import type {
   TimelinePeriod,
 } from "@/generated/prisma/client";
 import {
-  calculateROI,
+  getFinancialSummaryForProfile,
+  summaryToLegacyRoiMetrics,
+} from "@/lib/finance";
+import {
   aggregateTimeline,
   checkAchievements,
   computeWealthGoalProgress,
@@ -171,32 +174,29 @@ export async function getROIMetrics(profileId?: string | null): Promise<ROIMetri
   const { userId, profileId: pid } = await requireProfileScope(profileId);
   const profileWhere = whereProfileOwned(pid);
 
-  const [income, savings, outcomes, opportunities, timeline] = await Promise.all([
-    prisma.incomeRecord.findMany({ where: profileWhere }),
-    prisma.savingsRecord.findMany({ where: profileWhere }),
-    prisma.opportunityOutcome.findMany({
-      where: { opportunity: { userId } },
-      include: { opportunity: true },
-    }),
-    prisma.opportunity.findMany({
-      where: { userId },
-      include: { savedLoot: true, score: true, source: true },
-    }),
+  const [summary, timeline, opportunities] = await Promise.all([
+    getFinancialSummaryForProfile(userId, pid),
     prisma.timelineEvent.findMany({
       where: { type: { in: ["APPLICATION_SUBMITTED", "WON"] }, opportunity: { userId } },
     }),
+    prisma.opportunity.findMany({
+      where: { userId },
+      include: { savedLoot: true },
+    }),
   ]);
 
-  const earned = income.map((i) => ({ amount: i.amount, status: i.status }));
-  const saved = savings.map((s) => ({ amount: s.amount, status: s.status }));
-
-  const hours = outcomes.reduce((sum, o) => sum + (o.timeInvestedMinutes ?? 0), 0) / 60;
-  const invested = opportunities.reduce((s, o) => s + o.upfrontCost, 0);
-
+  const base = summaryToLegacyRoiMetrics(summary);
   const submitted = timeline.filter((t) => t.type === "APPLICATION_SUBMITTED").length;
   const won = opportunities.filter((o) => o.savedLoot?.status === "WON").length;
 
-  return calculateROI(earned, saved, invested, hours, { submitted, won, lost: 0 });
+  return {
+    ...base,
+    applicationsSubmitted: submitted,
+    applicationsWon: won,
+    approvalRate: submitted > 0 ? Math.round((won / submitted) * 100) : 0,
+    averageOpportunityValue: 0,
+    averageTimePerOpportunity: submitted > 0 ? Math.round((summary.hoursInvested / submitted) * 10) / 10 : 0,
+  };
 }
 
 export async function getWealthDashboard(profileId?: string): Promise<WealthDashboardData> {

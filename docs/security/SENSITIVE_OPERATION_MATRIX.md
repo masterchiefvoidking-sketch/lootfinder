@@ -45,6 +45,10 @@ Operations that require authentication, ownership verification, and audit events
 |-----------|---------|-----------|-------|
 | Confirm income | `wealth.confirmIncome` | `assertIncomeRecordOwned` | `income.confirm` |
 | Record income/savings | `wealth.recordIncome/recordSavings` | profile scope + optional opp | N/A |
+| Financial summary read | `finance.getFinancialSummaryFor*` | `userId` + profile/project ownership | N/A |
+| State transition ESTIMATED→CONFIRMED | wealth / funding services | ownership + `canTransition()` | `financial` category |
+
+Phase 2C: all aggregate financial queries (`src/lib/finance/query.ts`) require authenticated `userId` and scope by profile or project ownership. Cross-user aggregation is denied.
 
 ## Known gaps (Phase 1.5)
 
