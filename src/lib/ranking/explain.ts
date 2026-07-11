@@ -33,6 +33,7 @@ export function buildRankingExplanation(
     factors.urgency,
     factors.verificationConfidence,
     factors.projectRelevance,
+    factors.businessWealth,
     factors.queryRelevance,
   ]
     .filter(Boolean)

@@ -73,6 +73,19 @@ const PATTERNS: Array<{ intent: CopilotIntent; patterns: RegExp[]; extract?: (m:
     patterns: [/missing document/i, /documents needed/i, /document requirement/i],
   },
   {
+    intent: "business_wealth_advisor",
+    patterns: [
+      /what should (?:i|my|we) (?:bid|apply)/i,
+      /which rebates apply/i,
+      /what funding am i missing/i,
+      /which suppliers have promotions/i,
+      /what equipment should i buy/i,
+      /business wealth/i,
+      /contractor opportunities/i,
+      /construction opportunities/i,
+    ],
+  },
+  {
     intent: "general_help",
     patterns: [/help/i, /what can you do/i, /lootlord/i],
   },

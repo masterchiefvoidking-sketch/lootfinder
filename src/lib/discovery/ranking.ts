@@ -38,7 +38,7 @@ function toCanonicalInput(opp: RankableOpportunity, query?: string): RankableOpp
     sourceTrustLevel: opp.sourceTrustLevel,
     confidenceScore: opp.confidenceScore ?? null,
     userPreferenceScore: opp.intelligenceScore,
-    queryRelevance: query ? undefined : null,
+    queryRelevance: query ? undefined : undefined,
   };
 }
 

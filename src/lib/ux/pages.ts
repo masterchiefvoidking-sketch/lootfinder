@@ -17,6 +17,7 @@ import {
   Shield,
   Store,
   Target,
+  HardHat,
 } from "lucide-react";
 
 export interface AppPageEntry {
@@ -41,6 +42,8 @@ export const APP_PAGES: AppPageEntry[] = [
   { href: "/opportunities/new", label: "Add Opportunity", description: "Create new loot manually", icon: Plus, keywords: ["create"], group: "Opportunities" },
   { href: "/projects", label: "Projects", description: "Project planner", icon: FolderKanban, keywords: ["tasks"], group: "Projects" },
   { href: "/funding", label: "Funding", description: "Funding stack planner", icon: Layers, keywords: ["grants", "finance"], group: "Projects" },
+  { href: "/wealth", label: "Wealth Dashboard", description: "Financial value and ROI tracking", icon: Target, keywords: ["money", "roi", "savings"], group: "Finance" },
+  { href: "/business", label: "Business Wealth", description: "Contractor and construction opportunity OS", icon: HardHat, keywords: ["contractor", "construction", "rebates", "bids", "grants"], group: "Finance" },
   { href: "/marketplace", label: "Marketplace", description: "Deals and purchases", icon: Store, keywords: ["deals"], group: "Marketplace" },
   { href: "/verification", label: "Verification", description: "Trust and evidence", icon: Shield, keywords: ["trust"], group: "Trust" },
   { href: "/connectors", label: "Connectors", description: "Integration registry", icon: Plug, keywords: ["integrations"], group: "Integrations" },
@@ -57,6 +60,7 @@ export const COMMAND_ACTIONS = [
   { id: "create-search", label: "Create saved search", href: "/searches", icon: Bookmark },
   { id: "open-connectors", label: "Open connectors", href: "/connectors", icon: Plug },
   { id: "run-automation", label: "View automations", href: "/automations", icon: Bot },
+  { id: "open-business", label: "Business wealth dashboard", href: "/business", icon: HardHat },
   { id: "go-home", label: "Go to Command Center", href: "/", icon: Home },
 ];
 

@@ -17,6 +17,7 @@ export type CopilotIntent =
   | "missing_documents"
   | "highest_roi"
   | "funding_status"
+  | "business_wealth_advisor"
   | "general_help"
   | "unknown";
 

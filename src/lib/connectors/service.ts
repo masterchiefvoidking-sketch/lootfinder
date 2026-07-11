@@ -198,7 +198,7 @@ export async function executeConnector(
     let recordsSeen = 0;
     let recordsImported = 0;
     let recordsRejected = 0;
-    let recordsDuplicated = 0;
+    const recordsDuplicated = 0;
 
     if (opts?.fileContent && opts?.fileName && (def.key.includes("csv") || def.key.includes("json"))) {
       const rows = processFileImport({ fileName: opts.fileName, fileType: "", content: opts.fileContent });

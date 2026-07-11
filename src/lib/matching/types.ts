@@ -34,6 +34,17 @@ export interface ProfileForMatching {
   localRadiusMiles: number;
   businessStage: BusinessStage;
   maxEffortLevel: EffortLevel;
+  trades?: string[];
+  licenses?: string[];
+  statesServed?: string[];
+  naicsCodes?: string[];
+  certifications?: string[];
+  employeeCount?: number | null;
+  fleetSize?: number;
+  preferredManufacturers?: string[];
+  preferredSuppliers?: string[];
+  targetProjectSizeMin?: number | null;
+  targetProjectSizeMax?: number | null;
 }
 
 export interface OpportunityForMatching {

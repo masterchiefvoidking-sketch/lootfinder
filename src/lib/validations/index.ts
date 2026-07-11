@@ -127,6 +127,17 @@ export const profileSchema = z.object({
   localRadiusMiles: z.coerce.number().min(0).max(500).optional(),
   businessStage: z.enum(["IDEA", "STARTUP", "GROWING", "ESTABLISHED", "SOLO"]).optional(),
   maxEffortLevel: z.enum(["MINIMAL", "LOW", "MEDIUM", "HIGH", "EXTREME"]).optional(),
+  trades: z.array(z.string()).optional(),
+  licenses: z.array(z.string()).optional(),
+  statesServed: z.array(z.string()).optional(),
+  naicsCodes: z.array(z.string()).optional(),
+  certifications: z.array(z.string()).optional(),
+  employeeCount: z.coerce.number().min(0).optional().nullable(),
+  fleetSize: z.coerce.number().min(0).optional(),
+  preferredManufacturers: z.array(z.string()).optional(),
+  preferredSuppliers: z.array(z.string()).optional(),
+  targetProjectSizeMin: z.coerce.number().min(0).optional().nullable(),
+  targetProjectSizeMax: z.coerce.number().min(0).optional().nullable(),
 });
 
 export const pipelineStageSchema = z.enum([

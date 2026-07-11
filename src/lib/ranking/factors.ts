@@ -34,6 +34,7 @@ export interface ComputedFactors {
   sourceTrust: RankingFactorResult;
   userPreference: RankingFactorResult;
   freshness: RankingFactorResult;
+  businessWealth?: RankingFactorResult;
   queryRelevance?: RankingFactorResult;
   missingInputs: string[];
 }
@@ -65,6 +66,7 @@ export function computeFactors(
   const projectNorm = normalizeScore0to100(opp.projectRelevance ?? 20, 20);
   const prefNorm = normalizeScore0to100(opp.userPreferenceScore ?? 50, 50);
   const freshNorm = normalizeFreshness(opp.updatedAt, now);
+  const businessNorm = normalizeScore0to100(opp.businessWealthScore ?? 40, 40);
 
   const queryRaw = normalizeQueryRelevance(opp.title, query);
   const queryNorm = queryRaw != null ? queryRaw : 0;
@@ -136,6 +138,17 @@ export function computeFactors(
     ),
     missingInputs,
   };
+
+  if (weights.businessWealth && weights.businessWealth > 0) {
+    factors.businessWealth = factor(
+      "Business Wealth",
+      opp.businessWealthScore ?? null,
+      businessNorm,
+      weights.businessWealth,
+      opp.businessWealthExplanation ?? `Business relevance ${opp.businessWealthScore ?? 40}%`,
+    );
+    if (opp.businessWealthScore == null) missingInputs.push("business wealth signals");
+  }
 
   if (weights.queryRelevance && weights.queryRelevance > 0) {
     factors.queryRelevance = factor(

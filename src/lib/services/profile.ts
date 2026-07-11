@@ -104,6 +104,17 @@ export function profileToMatchingInput(profile: {
   localRadiusMiles: number;
   businessStage: string;
   maxEffortLevel: string;
+  trades?: string;
+  licenses?: string;
+  statesServed?: string;
+  naicsCodes?: string;
+  certifications?: string;
+  employeeCount?: number | null;
+  fleetSize?: number;
+  preferredManufacturers?: string;
+  preferredSuppliers?: string;
+  targetProjectSizeMin?: number | null;
+  targetProjectSizeMax?: number | null;
 }): ProfileForMatching {
   return {
     id: profile.id,
@@ -132,6 +143,17 @@ export function profileToMatchingInput(profile: {
     localRadiusMiles: profile.localRadiusMiles,
     businessStage: profile.businessStage as ProfileForMatching["businessStage"],
     maxEffortLevel: profile.maxEffortLevel as ProfileForMatching["maxEffortLevel"],
+    trades: parseJsonArray(profile.trades ?? "[]"),
+    licenses: parseJsonArray(profile.licenses ?? "[]"),
+    statesServed: parseJsonArray(profile.statesServed ?? "[]"),
+    naicsCodes: parseJsonArray(profile.naicsCodes ?? "[]"),
+    certifications: parseJsonArray(profile.certifications ?? "[]"),
+    employeeCount: profile.employeeCount ?? null,
+    fleetSize: profile.fleetSize ?? 0,
+    preferredManufacturers: parseJsonArray(profile.preferredManufacturers ?? "[]"),
+    preferredSuppliers: parseJsonArray(profile.preferredSuppliers ?? "[]"),
+    targetProjectSizeMin: profile.targetProjectSizeMin ?? null,
+    targetProjectSizeMax: profile.targetProjectSizeMax ?? null,
   };
 }
 
@@ -163,6 +185,17 @@ function formToDbPayload(data: ProfileFormData) {
     localRadiusMiles: data.localRadiusMiles ?? 50,
     businessStage: data.businessStage ?? "STARTUP",
     maxEffortLevel: data.maxEffortLevel ?? "MEDIUM",
+    trades: stringifyJsonArray(data.trades ?? []),
+    licenses: stringifyJsonArray(data.licenses ?? []),
+    statesServed: stringifyJsonArray(data.statesServed ?? []),
+    naicsCodes: stringifyJsonArray(data.naicsCodes ?? []),
+    certifications: stringifyJsonArray(data.certifications ?? []),
+    employeeCount: data.employeeCount ?? null,
+    fleetSize: data.fleetSize ?? 0,
+    preferredManufacturers: stringifyJsonArray(data.preferredManufacturers ?? []),
+    preferredSuppliers: stringifyJsonArray(data.preferredSuppliers ?? []),
+    targetProjectSizeMin: data.targetProjectSizeMin ?? null,
+    targetProjectSizeMax: data.targetProjectSizeMax ?? null,
   };
 }
 

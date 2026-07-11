@@ -43,6 +43,11 @@ model User {
   automationSettings   AutomationSettings?
   securityAuditEvents  SecurityAuditEvent[]
   intelligenceGoals    IntelligenceGoal[]
+  businessVendors      BusinessVendor[]
+  vendorPromotions     VendorPromotion[]
+  opportunityBundles   OpportunityBundle[]
+  fieldCaptures        FieldCapture[]
+  businessCalendarEntries BusinessCalendarEntry[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -1199,6 +1204,23 @@ model UserProfile {
   radarRules            RadarRule[]
   radarDigests          RadarDigest[]
   radarSettings         RadarSettings?
+  businessVendors       BusinessVendor[]
+  opportunityBundles    OpportunityBundle[]
+  fieldCaptures         FieldCapture[]
+  businessCalendarEntries BusinessCalendarEntry[]
+
+  // Contractor / business wealth profile fields
+  trades                String         @default("[]")
+  licenses              String         @default("[]")
+  statesServed          String         @default("[]")
+  employeeCount         Int?
+  naicsCodes            String         @default("[]")
+  certifications        String         @default("[]")
+  fleetSize             Int            @default(0)
+  preferredManufacturers String        @default("[]")
+  preferredSuppliers    String         @default("[]")
+  targetProjectSizeMin  Float?
+  targetProjectSizeMax  Float?
 
   @@index([userId, isActive])
   @@index([userId])
@@ -1345,6 +1367,8 @@ model Opportunity {
   verificationHistories  VerificationHistory[]
   verificationFeedbacks  VerificationFeedback[]
   opportunityVerification OpportunityVerification?
+  domainTags            OpportunityDomainTag[]
+  bundleItems           OpportunityBundleItem[]
   estimatedTimeMinutes  Int                 @default(0)
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
@@ -2519,6 +2543,7 @@ model Project {
   purchases             ProjectPurchase[]
   activities            ProjectActivity[]
   reports               ProjectReport[]
+  opportunityBundles    OpportunityBundle[]
 
   @@index([profileId, status])
   @@index([userId, status])
@@ -4502,4 +4527,231 @@ model VerificationFeedback {
 
   @@index([opportunityId, status])
   @@index([status])
+}
+
+// --- Campaign 5: Business Wealth / Construction ---
+
+enum BusinessOpportunityDomain {
+  CONSTRUCTION_INCENTIVE
+  GOVERNMENT_GRANT
+  GOVERNMENT_CONTRACT
+  MANUFACTURER_PROGRAM
+  SUPPLIER_PROMOTION
+  SURPLUS_LIQUIDATION
+  COMMERCIAL_LEAD
+  REAL_ESTATE
+  EQUIPMENT
+  MATERIAL
+  FUEL_FLEET
+  WORKFORCE
+  INSURANCE
+}
+
+enum VendorType {
+  BUILDING_MATERIALS
+  ROOFING
+  SIDING
+  WINDOWS
+  DOORS
+  LUMBER
+  FASTENERS
+  PAINT
+  SEALANTS
+  CONCRETE
+  LANDSCAPING
+  ELECTRICAL
+  PLUMBING
+  HVAC
+  TOOLS
+  EQUIPMENT_RENTAL
+  MANUFACTURER
+  DISTRIBUTOR
+  OTHER
+}
+
+enum BundleItemRole {
+  GRANT
+  REBATE
+  TAX_CREDIT
+  SUPPLIER_DISCOUNT
+  MANUFACTURER_PROGRAM
+  CONTRACT
+  EQUIPMENT
+  FINANCING
+  TRAINING
+  OTHER
+}
+
+enum FieldCaptureType {
+  REBATE_FLYER
+  EQUIPMENT_LISTING
+  SUPPLIER_PROMOTION
+  BID_NOTICE
+  VOICE_NOTE
+  RECEIPT
+  PHOTO
+  OTHER
+}
+
+enum BusinessCalendarEntryType {
+  APPLICATION_DEADLINE
+  BID_OPENING
+  BID_CLOSING
+  TRAINING_EVENT
+  CERTIFICATION_RENEWAL
+  PERMIT_DEADLINE
+  TAX_INCENTIVE_WINDOW
+  REBATE_EXPIRATION
+  PROMOTION_END
+  OTHER
+}
+
+model OpportunityDomainTag {
+  id            String                  @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity             @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  domain        BusinessOpportunityDomain
+  subdomain     String                  @default("")
+  evidenceNote  String                  @default("")
+  createdAt     DateTime                @default(now())
+
+  @@unique([opportunityId, domain, subdomain])
+  @@index([domain])
+  @@index([opportunityId])
+}
+
+model BusinessVendor {
+  id                    String       @id @default(cuid())
+  userId                String
+  user                  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profileId             String?
+  profile               UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  name                  String
+  vendorType            VendorType   @default(OTHER)
+  trades                String       @default("[]")
+  website               String       @default("")
+  isPreferred           Boolean      @default(false)
+  reliabilityEvidence   String       @default("")
+  promotionCadence      String       @default("")
+  avgSavingsEvidence    String       @default("")
+  warrantyInfo          String       @default("")
+  trainingPrograms      String       @default("[]")
+  certificationPrograms String     @default("[]")
+  notes                 String       @default("")
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  promotions            VendorPromotion[]
+
+  @@index([userId])
+  @@index([profileId])
+  @@index([userId, isPreferred])
+}
+
+model VendorPromotion {
+  id            String          @id @default(cuid())
+  userId        String
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vendorId      String?
+  vendor        BusinessVendor? @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  title         String
+  description   String          @default("")
+  valueEstimate Float           @default(0)
+  evidenceUrl   String          @default("")
+  expiresAt     DateTime?
+  isActive      Boolean         @default(true)
+  createdAt     DateTime        @default(now())
+  bundleItems   OpportunityBundleItem[]
+
+  @@index([userId, isActive])
+  @@index([vendorId])
+  @@index([expiresAt])
+}
+
+model OpportunityBundle {
+  id                   String   @id @default(cuid())
+  userId               String
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profileId            String?
+  profile              UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  projectId            String?
+  project              Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  name                 String
+  description          String   @default("")
+  playbookSlug         String   @default("")
+  totalValueEstimate   Float    @default(0)
+  totalSavingsEstimate Float    @default(0)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  items                OpportunityBundleItem[]
+
+  @@index([userId])
+  @@index([projectId])
+}
+
+model OpportunityBundleItem {
+  id            String            @id @default(cuid())
+  bundleId      String
+  bundle        OpportunityBundle @relation(fields: [bundleId], references: [id], onDelete: Cascade)
+  opportunityId String?
+  opportunity   Opportunity?      @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  promotionId   String?
+  promotion     VendorPromotion?  @relation(fields: [promotionId], references: [id], onDelete: SetNull)
+  role          BundleItemRole    @default(OTHER)
+  label         String            @default("")
+  valueEstimate Float             @default(0)
+  sortOrder     Int               @default(0)
+
+  @@index([bundleId])
+}
+
+model BusinessPlaybook {
+  id                    String   @id @default(cuid())
+  slug                  String   @unique
+  name                  String
+  description           String   @default("")
+  trades                String   @default("[]")
+  recommendedDomains    String   @default("[]")
+  stepsJson             String   @default("[]")
+  estimatedSavings      Float    @default(0)
+  estimatedTimelineDays Int      @default(30)
+  isActive              Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model FieldCapture {
+  id            String           @id @default(cuid())
+  userId        String
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profileId     String?
+  profile       UserProfile?     @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  captureType   FieldCaptureType @default(OTHER)
+  title         String
+  notes         String           @default("")
+  metadataJson  String           @default("{}")
+  opportunityId String?
+  projectId     String?
+  syncedAt      DateTime?
+  createdAt     DateTime         @default(now())
+
+  @@index([userId, createdAt])
+  @@index([captureType])
+}
+
+model BusinessCalendarEntry {
+  id            String                    @id @default(cuid())
+  userId        String
+  user          User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profileId     String?
+  profile       UserProfile?              @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  entryType     BusinessCalendarEntryType @default(OTHER)
+  title         String
+  dueAt         DateTime
+  opportunityId String?
+  projectId     String?
+  notes         String                    @default("")
+  createdAt     DateTime                  @default(now())
+
+  @@index([userId, dueAt])
+  @@index([entryType])
 }

@@ -10,6 +10,7 @@ export type ContextWeights = {
   userPreference: number;
   freshness: number;
   queryRelevance?: number;
+  businessWealth?: number;
 };
 
 export const CONTEXT_WEIGHTS: Record<RankingContext, ContextWeights> = {
@@ -83,6 +84,17 @@ export const CONTEXT_WEIGHTS: Record<RankingContext, ContextWeights> = {
     sourceTrust: 0.07,
     userPreference: 0.05,
     freshness: 0.05,
+  },
+  BUSINESS_WEALTH: {
+    lootQuality: 0.15,
+    profileMatch: 0.18,
+    verificationConfidence: 0.1,
+    urgency: 0.12,
+    projectRelevance: 0.1,
+    sourceTrust: 0.05,
+    userPreference: 0.05,
+    freshness: 0.05,
+    businessWealth: 0.2,
   },
 };
 

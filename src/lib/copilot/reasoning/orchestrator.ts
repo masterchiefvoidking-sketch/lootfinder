@@ -18,6 +18,7 @@ import {
   adviseMissingDocuments,
   compareOpportunities,
   buildHelpResponse,
+  adviseBusinessWealth,
 } from "../advisors";
 import { getRankedOpportunitiesForUser } from "@/lib/ranking";
 import { primaryRankReason } from "@/lib/ranking/explain";
@@ -100,6 +101,9 @@ export async function orchestrateCopilot(input: OrchestrateInput): Promise<Copil
     case "highest_roi":
     case "funding_status":
       response = await adviseFinancial(input.ctx);
+      break;
+    case "business_wealth_advisor":
+      response = await adviseBusinessWealth(input.ctx);
       break;
     case "verification_advisor":
       if (!cmd.params.opportunityId) {
