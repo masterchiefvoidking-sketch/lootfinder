@@ -52,6 +52,8 @@ export interface RankedResult {
   totalRankScore: number;
   factors: RankingFactor[];
   summary: string;
+  rankBand?: string;
+  version?: string;
 }
 
 export interface SemanticExpansion {

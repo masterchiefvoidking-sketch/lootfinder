@@ -1,79 +1,60 @@
+import { rankForUser } from "@/lib/ranking/engine";
+import type { RankableOpportunityInput } from "@/lib/ranking/types";
 import type { AlertPriorityInput, AlertPriorityResult } from "./types";
 import type { ChangeSeverity } from "./types";
 import { CHANGE_SEVERITY_ORDER } from "./types";
 
-const WEIGHTS = {
-  lootScore: 0.15,
-  profileMatch: 0.12,
-  financialImpact: 0.15,
-  deadline: 0.15,
-  confidence: 0.1,
-  projectRelevance: 0.08,
-  sourceTrust: 0.08,
-  historicalSuccess: 0.05,
-  effort: 0.05,
-  goalRelevance: 0.07,
-};
-
-const SEVERITY_BOOST: Record<ChangeSeverity, number> = {
-  CRITICAL: 30,
-  IMPORTANT: 20,
-  USEFUL: 10,
-  MINOR: 0,
-  INFORMATIONAL: 0,
-  IGNORE: -50,
-};
-
-export function prioritizeAlert(input: AlertPriorityInput): AlertPriorityResult {
-  const deadlineScore =
-    input.deadlineDays === null
-      ? 30
-      : input.deadlineDays <= 0
-        ? 100
-        : input.deadlineDays <= 3
-          ? 95
-          : input.deadlineDays <= 7
-            ? 80
-            : input.deadlineDays <= 14
-              ? 60
-              : 30;
-
-  const valueScore = Math.min(100, (input.estimatedValue / 50000) * 100);
-  const effortPenalty =
-    input.estimatedEffortHours > 0
-      ? Math.max(0, 100 - input.estimatedEffortHours * 10)
-      : 70;
-
-  const factors = [
-    { name: "Loot Score", score: input.lootScore, explanation: `Quality: ${input.lootScore}/100` },
-    { name: "Profile Match", score: input.profileMatch, explanation: `Fit: ${input.profileMatch}%` },
-    { name: "Financial Impact", score: valueScore, explanation: `$${input.estimatedValue.toLocaleString()} potential` },
-    { name: "Deadline", score: deadlineScore, explanation: input.deadlineDays != null ? `${input.deadlineDays} days` : "No deadline" },
-    { name: "Confidence", score: input.confidence, explanation: `${input.confidence}% confidence` },
-    { name: "Project Relevance", score: input.projectRelevance, explanation: `${input.projectRelevance}% linked` },
-    { name: "Source Trust", score: input.sourceTrust, explanation: `Trust: ${input.sourceTrust}%` },
-    { name: "Historical Success", score: input.historicalSuccess, explanation: `${input.historicalSuccess}% success rate` },
-    { name: "Low Effort", score: effortPenalty, explanation: `${input.estimatedEffortHours}h estimated` },
-    { name: "Goal Relevance", score: input.goalRelevance, explanation: `${input.goalRelevance}% goal match` },
-  ];
-
-  const baseScore = Math.round(
-    factors.reduce((sum, f, i) => {
-      const weight = Object.values(WEIGHTS)[i] ?? 0.1;
-      return sum + f.score * weight;
-    }, 0),
-  );
-
-  const score = Math.min(100, Math.max(0, baseScore + SEVERITY_BOOST[input.changeSeverity]));
-  const topFactor = [...factors].sort((a, b) => b.score - a.score)[0];
-
-  let recommendation = "Review when convenient";
-  if (score >= 85) recommendation = "Review immediately — high-impact change";
-  else if (score >= 70) recommendation = "Worth reviewing today";
-  else if (score >= 50) recommendation = "Add to your review queue";
+function toCanonicalInput(input: AlertPriorityInput): RankableOpportunityInput {
+  const now = new Date();
+  const deadline =
+    input.deadlineDays == null
+      ? null
+      : new Date(now.getTime() + input.deadlineDays * 24 * 60 * 60 * 1000);
 
   return {
-    score,
+    id: "radar-event",
+    title: "Radar change",
+    category: "GRANTS",
+    estimatedValue: input.estimatedValue,
+    effortLevel: "MEDIUM",
+    deadline,
+    createdAt: now,
+    updatedAt: now,
+    lootScore: input.lootScore,
+    matchScore: input.profileMatch,
+    confidenceScore: input.confidence,
+    projectRelevance: input.projectRelevance,
+    userPreferenceScore: input.goalRelevance,
+    sourceTrustLevel: input.sourceTrust >= 90 ? "VERIFIED" : input.sourceTrust >= 70 ? "HIGH" : "MEDIUM",
+    radarChangeSeverity: input.changeSeverity,
+  };
+}
+
+/** Uses canonical ranking engine with RADAR context */
+export function prioritizeAlert(input: AlertPriorityInput): AlertPriorityResult {
+  const [result] = rankForUser({
+    userId: "adapter",
+    opportunities: [toCanonicalInput(input)],
+    options: { context: "RADAR" },
+  });
+
+  const factors = Object.values(result!.factors)
+    .filter(Boolean)
+    .map((f) => ({
+    name: f!.label,
+    score: f!.normalized,
+    explanation: f!.explanation,
+  }));
+
+  let recommendation = "Review when convenient";
+  if (result!.rankScore >= 85) recommendation = "Review immediately — high-impact change";
+  else if (result!.rankScore >= 70) recommendation = "Worth reviewing today";
+  else if (result!.rankScore >= 50) recommendation = "Add to your review queue";
+
+  const topFactor = factors.sort((a, b) => b.score - a.score)[0];
+
+  return {
+    score: result!.rankScore,
     factors,
     recommendation: topFactor
       ? `${recommendation} (${topFactor.name}: ${topFactor.explanation})`

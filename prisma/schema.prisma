@@ -1296,6 +1296,8 @@ model Opportunity {
   @@index([userId])
   @@index([userId, createdAt])
   @@index([userId, category])
+  @@index([userId, deadline])
+  @@index([userId, updatedAt])
 }
 
 model OpportunityScore {

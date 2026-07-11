@@ -39,7 +39,8 @@ describe("Priority Engine", () => {
     });
     expect(result.totalScore).toBeGreaterThan(50);
     expect(result.factors).toHaveLength(8);
-    expect(result.summary).toContain("Priority driven by");
+    expect(result.summary.length).toBeGreaterThan(0);
+    expect(result.version).toBeDefined();
     expect(result.factors.every((f) => f.explanation.length > 0)).toBe(true);
   });
 

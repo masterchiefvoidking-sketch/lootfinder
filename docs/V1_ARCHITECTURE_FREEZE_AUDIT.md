@@ -937,6 +937,20 @@ flowchart LR
 
 ---
 
+# Phase Milestones
+
+## Phase 2A — Canonical Notifications (Complete)
+
+Consolidated fragmented alerting into one `Notification` model and service. See `docs/notifications/PHASE_2A_REPORT.md`.
+
+## Phase 2B — Canonical User Ranking (Complete)
+
+Consolidated opportunity prioritization into `src/lib/ranking/` with `rankForUser()` and `getRankedOpportunitiesForUser()`. Discovery, Command Center, ECC, Radar, Search, and Intelligence enrichment now use the canonical engine. See `docs/ranking/PHASE_2B_REPORT.md`.
+
+**Remaining ranking debt:** Pipeline board may still load unbounded opportunities; ranking snapshots not materialized.
+
+---
+
 # Architecture Freeze Policy
 
 Effective immediately:

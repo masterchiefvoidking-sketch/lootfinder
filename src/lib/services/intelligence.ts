@@ -35,6 +35,8 @@ import {
   type AdaptiveRankingResult,
   type GoalProgress,
 } from "@/lib/intelligence";
+import { rankForUser } from "@/lib/ranking";
+import type { RankableOpportunityInput } from "@/lib/ranking";
 import { DEFAULT_GOAL_TARGETS } from "@/lib/intelligence/goals";
 import { CATEGORY_LABELS } from "@/lib/constants";
 
@@ -167,13 +169,32 @@ export async function enrichWithIntelligence<T extends {
     };
   });
 
-  return enriched.sort((a, b) => {
-    if (b.intelligenceScore !== a.intelligenceScore) return b.intelligenceScore - a.intelligenceScore;
-    const ma = a.profileMatch?.matchScore ?? 0;
-    const mb = b.profileMatch?.matchScore ?? 0;
-    if (mb !== ma) return mb - ma;
-    return (b.score?.totalScore ?? 0) - (a.score?.totalScore ?? 0);
+  const rankable: RankableOpportunityInput[] = enriched.map((opp) => ({
+    id: opp.id,
+    title: opp.id,
+    category: opp.category,
+    estimatedValue: opp.estimatedValue,
+    effortLevel: opp.effortLevel,
+    deadline: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    lootScore: opp.score?.totalScore ?? 0,
+    matchScore: opp.profileMatch?.matchScore ?? 0,
+    userPreferenceScore: opp.intelligenceScore,
+    isExcludedCategory: settings.excludedCategories.includes(opp.category),
+    isExcludedSource: opp.sourceId ? settings.excludedSourceIds.includes(opp.sourceId) : false,
+  }));
+
+  const ranked = rankForUser({
+    userId: "intelligence-enrich",
+    opportunities: rankable,
+    options: { context: "DASHBOARD" },
   });
+  const order = new Map(ranked.map((r, i) => [r.opportunityId, i]));
+
+  return [...enriched].sort(
+    (a, b) => (order.get(a.id) ?? 999) - (order.get(b.id) ?? 999),
+  );
 }
 
 export interface RecordInteractionOptions {

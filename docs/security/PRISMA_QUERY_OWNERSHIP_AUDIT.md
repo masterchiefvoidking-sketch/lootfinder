@@ -495,4 +495,12 @@ Generated 2026-07-11. Total queries scanned: **487**.
 ## Summary
 
 - OK: 199
+
+## Phase 2B — Ranking Query Ownership
+
+| File | Function | Model | Query Type | Ownership Scope | Enforcement | Status |
+| ---- | -------- | ----- | ---------- | --------------- | ----------- | ------ |
+| src/lib/ranking/query.ts | getOpportunityCandidates | opportunity | findMany | user-scoped | `where: { userId }` + `take` limit | OK |
+| src/lib/ranking/query.ts | getOpportunityCandidates | projectOpportunity | findMany | user-scoped | `project.userId` filter | OK |
+| src/lib/ranking/query.ts | getRankedOpportunitiesForUser | — | — | user/profile-scoped | `assertProfileOwned` | OK |
 - OPEN: 288

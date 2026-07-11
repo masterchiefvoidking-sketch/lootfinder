@@ -1,3 +1,5 @@
+import { rankForUser } from "@/lib/ranking/engine";
+import type { RankableOpportunityInput } from "@/lib/ranking/types";
 import type { PriorityFactor, PriorityResult } from "./types";
 
 export interface PriorityInput {
@@ -12,113 +14,56 @@ export interface PriorityInput {
   estimatedEffortHours: number;
 }
 
-const WEIGHTS = {
-  lootScore: 0.2,
-  deadline: 0.18,
-  value: 0.15,
-  profileFit: 0.12,
-  projectRelevance: 0.1,
-  historicalSuccess: 0.08,
-  confidence: 0.1,
-  returnOnTime: 0.07,
-};
+function deadlineFromDays(days: number | null): Date | null {
+  if (days == null) return null;
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d;
+}
 
+function toCanonicalInput(input: PriorityInput): RankableOpportunityInput {
+  const now = new Date();
+  return {
+    id: input.opportunityId,
+    title: input.opportunityId,
+    category: "GRANTS",
+    estimatedValue: input.estimatedValue,
+    effortLevel: "MEDIUM",
+    deadline: deadlineFromDays(input.deadlineDays),
+    createdAt: now,
+    updatedAt: now,
+    lootScore: input.lootScore,
+    matchScore: input.profileFit,
+    confidenceScore: input.confidence,
+    projectRelevance: input.projectRelevance,
+    userPreferenceScore: input.historicalSuccess,
+  };
+}
+
+/** @deprecated Use rankForUser from @/lib/ranking with EXECUTIVE context */
 export function computePriorityScore(input: PriorityInput): PriorityResult {
-  const deadlineScore =
-    input.deadlineDays === null
-      ? 30
-      : input.deadlineDays <= 0
-        ? 100
-        : input.deadlineDays <= 3
-          ? 95
-          : input.deadlineDays <= 7
-            ? 80
-            : input.deadlineDays <= 14
-              ? 60
-              : input.deadlineDays <= 30
-                ? 40
-                : 20;
+  const [result] = rankForUser({
+    userId: "adapter",
+    opportunities: [toCanonicalInput(input)],
+    options: { context: "EXECUTIVE" },
+  });
 
-  const valueScore = Math.min(100, (input.estimatedValue / 50000) * 100);
-  const returnOnTime =
-    input.estimatedEffortHours > 0
-      ? Math.min(100, (input.estimatedValue / input.estimatedEffortHours / 500) * 100)
-      : valueScore;
-
-  const factors: PriorityFactor[] = [
-  {
-    name: "Loot Score",
-    weight: WEIGHTS.lootScore,
-    score: input.lootScore,
-    explanation: `Base opportunity quality score: ${input.lootScore}/100`,
-  },
-  {
-    name: "Deadline Urgency",
-    weight: WEIGHTS.deadline,
-    score: deadlineScore,
-    explanation:
-      input.deadlineDays === null
-        ? "No deadline — lower urgency"
-        : input.deadlineDays <= 0
-          ? "Deadline passed or due today"
-          : `Due in ${input.deadlineDays} day(s)`,
-  },
-  {
-    name: "Estimated Value",
-    weight: WEIGHTS.value,
-    score: valueScore,
-    explanation: `Potential value: $${input.estimatedValue.toLocaleString()}`,
-  },
-  {
-    name: "Profile Fit",
-    weight: WEIGHTS.profileFit,
-    score: input.profileFit,
-    explanation: `Match to your profile: ${input.profileFit}%`,
-  },
-  {
-    name: "Project Relevance",
-    weight: WEIGHTS.projectRelevance,
-    score: input.projectRelevance,
-    explanation: `Linked to active projects: ${input.projectRelevance}%`,
-  },
-  {
-    name: "Historical Success",
-    weight: WEIGHTS.historicalSuccess,
-    score: input.historicalSuccess,
-    explanation: `Similar opportunities succeeded ${input.historicalSuccess}% of the time`,
-  },
-  {
-    name: "Confidence",
-    weight: WEIGHTS.confidence,
-    score: input.confidence,
-    explanation: `Data confidence: ${input.confidence}%`,
-  },
-  {
-    name: "Return on Time",
-    weight: WEIGHTS.returnOnTime,
-    score: returnOnTime,
-    explanation:
-      input.estimatedEffortHours > 0
-        ? `$${Math.round(input.estimatedValue / input.estimatedEffortHours)}/hr estimated`
-        : "Effort not estimated",
-  },
-  ];
-
-  const score = Math.round(
-    factors.reduce((sum, f) => sum + f.score * f.weight, 0) /
-      factors.reduce((sum, f) => sum + f.weight, 0),
-  );
-
-  const totalScore = Math.min(100, Math.max(0, score));
-  const topFactor = [...factors].sort((a, b) => b.score * b.weight - a.score * a.weight)[0];
+  const factors: PriorityFactor[] = Object.values(result!.factors)
+    .filter(Boolean)
+    .map((f) => ({
+    name: f!.label,
+    weight: f!.weight,
+    score: f!.normalized,
+    explanation: f!.explanation,
+  }));
 
   return {
     opportunityId: input.opportunityId,
-    totalScore,
+    totalScore: result!.rankScore,
     factors,
-    summary: topFactor
-      ? `Priority driven by ${topFactor.name}: ${topFactor.explanation}`
-      : "Priority computed from multiple factors",
+    summary: result!.reasons[0] ?? `Priority score ${result!.rankScore}`,
+    rankBand: result!.rankBand,
+    version: result!.version,
   };
 }
 

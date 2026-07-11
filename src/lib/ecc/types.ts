@@ -14,6 +14,8 @@ export interface PriorityResult {
   totalScore: number;
   factors: PriorityFactor[];
   summary: string;
+  rankBand?: string;
+  version?: string;
 }
 
 export interface BriefItem {
