@@ -21,6 +21,10 @@ export default defineConfig({
           url: "http://localhost:3000/sign-in",
           reuseExistingServer: false,
           timeout: 180_000,
+          env: {
+            E2E_DISABLE_SIGN_IN_RATE_LIMIT: "1",
+            AUTH_SECRET: process.env.AUTH_SECRET ?? "test-secret-for-e2e",
+          },
         },
       }),
 });

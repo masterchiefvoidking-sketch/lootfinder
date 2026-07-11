@@ -15,7 +15,7 @@ test.describe("Notification Center", () => {
 
   test("opens canonical notification center", async ({ page }) => {
     await page.goto("/notifications");
-    await expect(page.getByRole("heading", { name: /notification center/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^notifications$/i })).toBeVisible();
   });
 
   test("redirects legacy /alerts route", async ({ page }) => {
