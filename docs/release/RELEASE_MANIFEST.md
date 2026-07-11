@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Version** | 1.0.0-rc1 (prepared, not tagged) |
-| **Commit** | `TBD_AT_TAG` — see `git rev-parse HEAD` at tag time |
+| **Commit** | `eeaa6e2` — see `git rev-parse HEAD` at tag time |
 | **Branch** | `cursor/rc0-certification-2f90` → target `main` |
 | **Schema** | Prisma 7.8.0 |
 | **Migrations** | 26 |
