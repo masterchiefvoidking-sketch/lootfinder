@@ -29,7 +29,9 @@ Cross-user access is **denied by default**. Authorization is enforced server-sid
 | AutomationRule | `User → AutomationRule` | `userId` match | `assertAutomationRuleOwned` | Cycle runs scoped |
 | Notification | `User → Notification` | `userId` match | `assertNotificationOwned` | N/A |
 | VaultApplication / VaultDocument | `User → profile → vault` | Active profile + user | `assertVaultApplicationOwned` | Export bundle gated |
-| SavedOpportunityFilter | `User → filter` | `userId` match | `userId` on write/delete | N/A |
+| SavedOpportunityFilter | `User → filter` | `userId` match | **Migrated to CanonicalSavedSearch (Phase 2E)** | N/A |
+| CanonicalSavedSearch | `User → search` (+ optional profile) | `userId` match | `assertCanonicalSavedSearchOwned` | Delete audited; export scoped |
+| SearchExecution | `User → execution` | `userId` match | `assertSearchExecutionOwned` | N/A |
 | IntelligenceSettings / LearnedPreferences | `User` (1:1) | `userId` unique | `userId` unique | Learning export scoped |
 | Source / SourceRegistry | System catalog | Authenticated read | Admin review actions scoped to user submissions | Global reference data |
 | VerificationRun / Evidence | Opportunity-linked | Via opportunity `userId` | Via opportunity ownership | Synthetic demo tagged |

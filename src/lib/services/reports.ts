@@ -1,5 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import { resolveUserId } from "@/lib/auth/scoping";
+import {
+  listSavedSearches,
+  createSavedSearch,
+  deleteSavedSearch,
+} from "@/lib/search";
+import { discoveryToCanonicalFilters } from "@/lib/search/filters/opportunity";
+import type { DiscoverySearchFilters } from "@/lib/discovery/types";
 import { EFFORT_TIME_MINUTES } from "@/lib/command-center/constants";
 import {
   getFinancialSummaryForUser,
@@ -107,20 +114,24 @@ export async function generateReports(userId: string) {
 
 export async function getSavedFilters(userId?: string) {
   const uid = userId ?? (await resolveUserId());
-  return prisma.savedOpportunityFilter.findMany({
-    where: { userId: uid },
-    orderBy: { name: "asc" },
-  });
+  return listSavedSearches(uid, { context: "DISCOVERY" });
 }
 
-export async function saveOpportunityFilter(name: string, filters: Record<string, unknown>, userId?: string) {
+export async function saveOpportunityFilter(
+  name: string,
+  filters: Record<string, unknown>,
+  userId?: string,
+) {
   const uid = userId ?? (await resolveUserId());
-  return prisma.savedOpportunityFilter.create({
-    data: { userId: uid, name, filters: JSON.stringify(filters) },
+  const canonicalFilters = discoveryToCanonicalFilters(filters as DiscoverySearchFilters);
+  return createSavedSearch(uid, {
+    name,
+    context: "DISCOVERY",
+    filters: canonicalFilters,
   });
 }
 
 export async function deleteSavedFilter(id: string, userId?: string) {
   const uid = userId ?? (await resolveUserId());
-  return prisma.savedOpportunityFilter.deleteMany({ where: { id, userId: uid } });
+  return deleteSavedSearch(uid, id);
 }

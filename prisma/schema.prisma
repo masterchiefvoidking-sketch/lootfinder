@@ -34,6 +34,8 @@ model User {
   notificationPreferences NotificationPreference[]
   importDrafts  ImportDraft[]
   savedFilters  SavedOpportunityFilter[]
+  canonicalSavedSearches CanonicalSavedSearch[]
+  searchExecutions SearchExecution[]
   intelligenceSettings IntelligenceSettings?
   learnedPreferences   LearnedPreferences?
   automationSettings   AutomationSettings?
@@ -1129,6 +1131,7 @@ model UserProfile {
   reusableAnswers       ReusableAnswer[]
   searchQueries         SearchQuery[]
   opportunitySavedSearches OpportunitySavedSearch[]
+  canonicalSavedSearches CanonicalSavedSearch[]
   searchHistory         SearchHistory[]
   discoveryFeeds        DiscoveryFeed[]
   searchRecommendations SearchRecommendation[]
@@ -2775,6 +2778,44 @@ enum SavedSearchPriority {
   HIGH
 }
 
+enum SearchContext {
+  OPPORTUNITY
+  DISCOVERY
+  MARKETPLACE
+  SOURCE
+  PROJECT
+  FUNDING
+  RADAR
+}
+
+enum SavedSearchNotificationMode {
+  NONE
+  IN_APP
+  DIGEST
+  IMPORTANT_ONLY
+}
+
+enum SearchSortField {
+  USER_RANK
+  NEWEST
+  DEADLINE
+  VALUE_HIGH_TO_LOW
+  VALUE_LOW_TO_HIGH
+  LOOT_SCORE
+  PROFILE_MATCH
+  VERIFICATION_CONFIDENCE
+  DISTANCE
+  PRICE
+}
+
+enum SearchExecutionStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELED
+}
+
 enum DiscoveryFeedType {
   NEW_OPPORTUNITIES
   TRENDING
@@ -2786,6 +2827,60 @@ enum DiscoveryFeedType {
   LOCAL_PROGRAMS
   FAVORITE_CATEGORIES
   PREVIOUSLY_MISSED
+}
+
+model CanonicalSavedSearch {
+  id                  String                      @id @default(cuid())
+  userId              String
+  user                User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profileId           String?
+  profile             UserProfile?                @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  name                String
+  description         String                      @default("")
+  context             SearchContext               @default(OPPORTUNITY)
+  queryText           String                      @default("")
+  filtersJson         String                      @default("{}")
+  filterSchemaVersion String                      @default("search-filters-v1")
+  sortJson            String                      @default("{\"field\":\"USER_RANK\",\"direction\":\"desc\"}")
+  isActive            Boolean                     @default(true)
+  includeInDiscovery  Boolean                     @default(true)
+  notificationMode    SavedSearchNotificationMode @default(NONE)
+  lastExecutedAt      DateTime?
+  lastSuccessfulAt    DateTime?
+  lastResultCount     Int?
+  nextReviewAt        DateTime?
+  legacyOppSearchId   String?                     @unique
+  legacyFilterId      String?                     @unique
+  migrationWarning    String                      @default("")
+  createdAt           DateTime                    @default(now())
+  updatedAt           DateTime                    @updatedAt
+  executions          SearchExecution[]
+  radarWatchlists     RadarWatchlist[]
+
+  @@index([userId, context, updatedAt])
+  @@index([userId, isActive])
+  @@index([profileId, context])
+}
+
+model SearchExecution {
+  id              String                @id @default(cuid())
+  userId          String
+  user            User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  savedSearchId   String?
+  savedSearch     CanonicalSavedSearch? @relation(fields: [savedSearchId], references: [id], onDelete: SetNull)
+  context         SearchContext
+  queryText       String                @default("")
+  filtersSnapshot String                @default("{}")
+  sortSnapshot    String                @default("{}")
+  status          SearchExecutionStatus @default(PENDING)
+  resultCount     Int?
+  startedAt       DateTime              @default(now())
+  completedAt     DateTime?
+  errorCode       String?
+  errorSummary    String?
+
+  @@index([userId, startedAt])
+  @@index([savedSearchId, startedAt])
 }
 
 model SearchQuery {
@@ -3843,6 +3938,8 @@ model RadarWatchlist {
   id            String   @id @default(cuid())
   profileId     String?
   profile       UserProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  savedSearchId String?
+  savedSearch   CanonicalSavedSearch? @relation(fields: [savedSearchId], references: [id], onDelete: SetNull)
   name          String
   description   String   @default("")
   category      String   @default("")
@@ -3859,6 +3956,7 @@ model RadarWatchlist {
 
   @@index([profileId, isActive])
   @@index([category])
+  @@index([savedSearchId])
 }
 
 model RadarWatchItem {

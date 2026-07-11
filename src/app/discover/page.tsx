@@ -53,7 +53,7 @@ export default async function DiscoverPage({
       </div>
 
       <div className="flex flex-wrap gap-2 text-sm">
-        <Link href="/discover/saved" className="text-primary hover:underline flex items-center gap-1">
+        <Link href="/searches" className="text-primary hover:underline flex items-center gap-1">
           <Bookmark className="h-3.5 w-3.5" /> Saved Searches
         </Link>
         <span className="text-muted-foreground">·</span>
