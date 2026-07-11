@@ -36,6 +36,7 @@ Cross-user access is **denied by default**. Authorization is enforced server-sid
 | IncomeRecord / SavingsRecord / AssetRecord | `User → Profile` | `userId` via profile | `assertIncomeRecordOwned` / `assertSavingsRecordOwned` | Wealth export scoped |
 | FundingSource | `User → Project` | `assertProjectOwned` | `assertProjectOwned` | Funding export scoped |
 | Financial summary (Phase 2C) | `User` / `Profile` / `Project` | `getFinancialSummaryFor*` requires `userId` | N/A (read-only aggregate) | Provenance scoped to owner |
+| Opportunity verification / evidence | `User → Opportunity` | `assertOpportunityOwned` | via `verifyOpportunity` | Evidence panel scoped |
 
 ## Explicitly global / system data
 

@@ -9,6 +9,7 @@ import {
 import { getActiveProfileForMatching } from "./profile";
 import { calculateProfileMatch, opportunityToMatchingInput } from "@/lib/matching";
 import { recordTimelineEvent } from "./timeline";
+import { getVerificationSummary } from "@/lib/verification/query";
 import type { AnalystRecommendation } from "@/generated/prisma/client";
 
 export async function runOpportunityAnalysis(opportunityId: string): Promise<AnalystResult> {
@@ -30,6 +31,13 @@ export async function runOpportunityAnalysis(opportunityId: string): Promise<Ana
   ]);
 
   if (!opp) throw new Error("Opportunity not found");
+
+  let verificationSummary = null;
+  try {
+    verificationSummary = await getVerificationSummary(opportunityId, opp.userId);
+  } catch {
+    verificationSummary = null;
+  }
 
   const profileMatch = profile
     ? calculateProfileMatch(profile, opportunityToMatchingInput(opp))
@@ -54,7 +62,11 @@ export async function runOpportunityAnalysis(opportunityId: string): Promise<Ana
     })),
   });
 
-  const result = analyzeOpportunity(input, { profile, profileMatch });
+  const result = analyzeOpportunity(input, {
+    profile,
+    profileMatch,
+    verificationConfidence: verificationSummary?.confidence.score,
+  });
 
   const lootScore = opp.score?.totalScore ?? 0;
   const previousLootScore = previousAnalysis?.lootScore ?? null;
@@ -63,7 +75,7 @@ export async function runOpportunityAnalysis(opportunityId: string): Promise<Ana
   await prisma.opportunityAnalysis.create({
     data: {
       opportunityId,
-      confidenceScore: result.executiveSummary.confidenceScore,
+      confidenceScore: result.executiveSummary.analysisCompleteness,
       recommendation: result.executiveSummary.overallRecommendation as AnalystRecommendation,
       lootScore,
       previousLootScore,
@@ -75,10 +87,11 @@ export async function runOpportunityAnalysis(opportunityId: string): Promise<Ana
   await recordTimelineEvent(
     opportunityId,
     "SCORE_UPDATED",
-    `AI analysis: ${result.executiveSummary.recommendationLabel} (confidence ${result.executiveSummary.confidenceScore}%)`,
+    `AI analysis: ${result.executiveSummary.recommendationLabel} (analysis completeness ${result.executiveSummary.analysisCompleteness}%)`,
     {
       recommendation: result.executiveSummary.overallRecommendation,
-      confidenceScore: result.executiveSummary.confidenceScore,
+      analysisCompleteness: result.executiveSummary.analysisCompleteness,
+      verificationConfidence: result.executiveSummary.verificationConfidence,
     }
   );
 

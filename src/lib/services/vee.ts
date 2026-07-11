@@ -6,6 +6,8 @@ import type {
   VerificationFeedbackType,
   EvidenceAttachmentType,
 } from "@/generated/prisma/client";
+import { buildVerificationSummary } from "@/lib/verification/service";
+import { SYNTHETIC_NOTES_PREFIX } from "@/lib/verification/evidence";
 import {
   determineBadgeStatus,
   buildEvidenceFromOpportunity,
@@ -328,6 +330,7 @@ export async function verifyOpportunity(opportunityId: string, userId: string) {
         sourceName: item.sourceName,
         isPrimary: item.isPrimary,
         confidence: item.confidence,
+        isSynthetic: false,
       },
     });
   }
@@ -700,6 +703,21 @@ export async function seedVeeData() {
           sourceBName: conflict.sourceBName,
           sourceBValue: conflict.sourceBValue,
           recommendation: "Synthetic demo data — not real conflicting evidence.",
+        },
+      });
+      await prisma.evidenceRecord.create({
+        data: {
+          opportunityId: opp.id,
+          sourceId: opp.sourceId,
+          title: `Demo conflict: ${conflict.label}`,
+          claimType: "THIRD_PARTY",
+          field: conflict.field,
+          value: conflict.sourceBValue,
+          sourceName: conflict.sourceBName,
+          isPrimary: false,
+          confidence: 0,
+          isSynthetic: true,
+          notes: `${SYNTHETIC_NOTES_PREFIX} demo conflict seed`,
         },
       });
     }

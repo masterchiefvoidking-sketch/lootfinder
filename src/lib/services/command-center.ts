@@ -19,6 +19,7 @@ const opportunityInclude = {
   source: true,
   tags: true,
   analyses: { orderBy: { createdAt: "desc" as const }, take: 1 },
+  opportunityVerification: true,
 } satisfies Prisma.OpportunityInclude;
 
 function startOfToday() {

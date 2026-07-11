@@ -73,8 +73,14 @@ export interface ExecutiveSummary {
   opportunityType: string;
   estimatedValue: number;
   estimatedTimeMinutes: number;
+  /** @deprecated Use analysisCompleteness — not verification confidence */
   confidenceLevel: ConfidenceLevel;
+  /** @deprecated Use analysisCompleteness — measures data completeness, not VEE verification */
   confidenceScore: number;
+  /** How complete the analyst's input data is (0–100). Not verification confidence. */
+  analysisCompleteness: number;
+  /** Canonical VEE verification confidence when available */
+  verificationConfidence?: number | null;
   overallRecommendation: RecommendationAction;
   recommendationLabel: string;
   recommendationReasoning: string;
@@ -241,4 +247,6 @@ export interface ComparisonResult {
 export interface AnalystContext {
   profile?: ProfileForMatching;
   profileMatch?: ProfileMatchResult;
+  /** Canonical VEE verification confidence (0–100) */
+  verificationConfidence?: number | null;
 }

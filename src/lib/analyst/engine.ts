@@ -194,8 +194,8 @@ function buildBreakdown(
 }
 
 export function analyzeOpportunity(input: AnalystInput, ctx: AnalystContext = {}): AnalystResult {
-  const { score: confidenceScore, level: confidenceLevel, factors } = calculateConfidence(input);
-  const recommendation = deriveRecommendation(input, confidenceScore, confidenceLevel, ctx.profileMatch);
+  const { score: analysisCompleteness, level: confidenceLevel, factors } = calculateConfidence(input);
+  const recommendation = deriveRecommendation(input, analysisCompleteness, confidenceLevel, ctx.profileMatch);
   const worth = isWorthYourTime(input, recommendation.action, ctx.profileMatch?.matchScore);
   const categoryAnalysis = buildCategoryAnalysis(input, ctx.profile);
 
@@ -227,7 +227,9 @@ export function analyzeOpportunity(input: AnalystInput, ctx: AnalystContext = {}
       estimatedValue: input.estimatedValue,
       estimatedTimeMinutes: input.estimatedTimeMinutes || EFFORT_TIME_MINUTES[input.effortLevel] || 60,
       confidenceLevel,
-      confidenceScore,
+      confidenceScore: analysisCompleteness,
+      analysisCompleteness,
+      verificationConfidence: ctx.verificationConfidence ?? null,
       overallRecommendation: recommendation.action,
       recommendationLabel: RECOMMENDATION_LABELS[recommendation.action],
       recommendationReasoning: recommendation.reasoning,

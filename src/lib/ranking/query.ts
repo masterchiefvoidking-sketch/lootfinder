@@ -5,6 +5,7 @@ import { getActiveProfileForMatching } from "@/lib/services/profile";
 import { calculateProfileMatch, opportunityToMatchingInput } from "@/lib/matching";
 import { calculateAdaptiveBoost } from "@/lib/intelligence/ranking";
 import { getIntelligenceContext } from "@/lib/services/intelligence";
+import { getVerificationTrustBatch } from "@/lib/verification/query";
 import type {
   GetRankedOpportunitiesInput,
   GetRankedOpportunitiesResult,
@@ -24,6 +25,7 @@ const candidateInclude = {
   source: true,
   savedLoot: true,
   analyses: { orderBy: { createdAt: "desc" as const }, take: 1 },
+  opportunityVerification: true,
 } satisfies Prisma.OpportunityInclude;
 
 function buildCandidateWhere(
@@ -117,6 +119,9 @@ export async function toRankableInputs(
     intelligenceCtx = null;
   }
 
+  const oppIds = opportunities.map((o) => o.id);
+  const trustBatch = await getVerificationTrustBatch(userId, oppIds);
+
   return opportunities.map((opp) => {
     const match = profile
       ? calculateProfileMatch(profile, opportunityToMatchingInput(opp))
@@ -169,7 +174,11 @@ export async function toRankableInputs(
       matchLabel: match?.matchLabel,
       confirmedIneligible: match?.matchScore != null && match.matchScore < 20,
       sourceTrustLevel: opp.source?.trustLevel,
-      confidenceScore: opp.analyses[0]?.confidenceScore ?? null,
+      confidenceScore: trustBatch.get(opp.id)?.confidenceScore ?? null,
+      conflictCount: trustBatch.get(opp.id)?.conflictCount ?? 0,
+      verificationFreshness: trustBatch.get(opp.id)
+        ? Math.max(0, 100 - (trustBatch.get(opp.id)!.freshnessScore ?? 100))
+        : null,
       projectRelevance: linkedSet.has(opp.id) ? 85 : 20,
       userPreferenceScore,
       pipelineStatus: opp.savedLoot?.status ?? null,

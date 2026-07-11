@@ -4123,11 +4123,15 @@ model EvidenceRecord {
   sourceName      String            @default("")
   isPrimary       Boolean           @default(false)
   confidence      Int               @default(50)
+  isSynthetic     Boolean           @default(false)
+  independenceGroup String?
   capturedAt      DateTime          @default(now())
   notes           String            @default("")
 
   @@index([opportunityId, isPrimary])
   @@index([claimType])
+  @@index([opportunityId, isSynthetic])
+  @@index([sourceId, capturedAt])
 }
 
 model VerificationEvent {
