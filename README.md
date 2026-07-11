@@ -66,6 +66,8 @@ LootFinder requires authentication for all application routes except `/sign-in` 
 | `npm run typecheck` | TypeScript check |
 | `npm test` | Run unit tests |
 | `npm run test:integration` | Security / cross-user isolation tests |
+| `npm run verify:ranking` | Canonical ranking consolidation checks |
+| `npm run verify:notifications` | Canonical notification migration checks |
 | `npm run db:seed` | Load demo data for seed user |
 | `npm run db:reset` | Reset DB and re-seed |
 

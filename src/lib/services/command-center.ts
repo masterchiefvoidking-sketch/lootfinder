@@ -2,10 +2,15 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import type { OpportunitySearchFilters } from "@/lib/command-center/filters";
 import { EFFORT_TIME_MINUTES } from "@/lib/command-center/constants";
+import {
+  getOpportunityCandidates,
+  toRankableInputs,
+  rankForUser,
+  mergeRankingOntoItems,
+} from "@/lib/ranking";
 import { getActiveProfileForMatching } from "./profile";
 import { calculateProfileMatch, opportunityToMatchingInput } from "@/lib/matching";
 import type { ProfileMatchResult } from "@/lib/matching";
-import { enrichWithIntelligence } from "./intelligence";
 
 const opportunityInclude = {
   score: true,
@@ -13,6 +18,7 @@ const opportunityInclude = {
   savedLoot: true,
   source: true,
   tags: true,
+  analyses: { orderBy: { createdAt: "desc" as const }, take: 1 },
 } satisfies Prisma.OpportunityInclude;
 
 function startOfToday() {
@@ -124,35 +130,50 @@ export async function searchOpportunities(
     return { ...opp, profileMatch };
   });
 
-  let sorted = [...withMatch];
-  const useIntelligence = !filters.sortBy || filters.sortBy === "match";
-
-  if (useIntelligence) {
-    sorted = await enrichWithIntelligence(withMatch);
-  } else {
-    sorted.sort((a, b) => {
-      const dir = filters.sortDir === "asc" ? 1 : -1;
-      switch (filters.sortBy) {
-        case "score":
-          return ((a.score?.totalScore ?? 0) - (b.score?.totalScore ?? 0)) * dir;
-        case "value":
-          return (a.estimatedValue - b.estimatedValue) * dir;
-        case "deadline": {
-          const ad = a.deadline?.getTime() ?? Infinity;
-          const bd = b.deadline?.getTime() ?? Infinity;
-          return (ad - bd) * dir;
-        }
-        case "created":
-          return (a.createdAt.getTime() - b.createdAt.getTime()) * dir;
-        default: {
-          const ma = a.profileMatch?.matchScore ?? 0;
-          const mb = b.profileMatch?.matchScore ?? 0;
-          if (mb !== ma) return mb - ma;
-          return (b.score?.totalScore ?? 0) - (a.score?.totalScore ?? 0);
-        }
-      }
+  const useCanonicalRank = !filters.sortBy || filters.sortBy === "match";
+  if (useCanonicalRank) {
+    const { linkedSet } = await getOpportunityCandidates({
+      userId,
+      context: "COMMAND_CENTER",
+      candidateLimit: pageSize,
     });
+    const rankable = await toRankableInputs(userId, opportunities, linkedSet);
+    const ranked = rankForUser({
+      userId,
+      opportunities: rankable,
+      options: { context: "COMMAND_CENTER", query: filters.q },
+    });
+    const merged = mergeRankingOntoItems(withMatch, ranked);
+    return {
+      items: merged.map((item) => ({
+        ...item,
+        intelligenceScore: item.ranking.factors.userPreference.normalized,
+      })),
+      total,
+      page,
+      pageSize,
+      totalPages: Math.ceil(total / pageSize),
+    };
   }
+
+  const sorted = [...withMatch].sort((a, b) => {
+    const dir = filters.sortDir === "asc" ? 1 : -1;
+    switch (filters.sortBy) {
+      case "score":
+        return ((a.score?.totalScore ?? 0) - (b.score?.totalScore ?? 0)) * dir;
+      case "value":
+        return (a.estimatedValue - b.estimatedValue) * dir;
+      case "deadline": {
+        const ad = a.deadline?.getTime() ?? Infinity;
+        const bd = b.deadline?.getTime() ?? Infinity;
+        return (ad - bd) * dir;
+      }
+      case "created":
+        return (a.createdAt.getTime() - b.createdAt.getTime()) * dir;
+      default:
+        return 0;
+    }
+  });
 
   return {
     items: sorted,

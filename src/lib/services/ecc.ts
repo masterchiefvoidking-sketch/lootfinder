@@ -19,8 +19,11 @@ import { getVaultDashboard } from "./vault";
 import { getGoals } from "./intelligence";
 import { calculateProfileMatch, opportunityToMatchingInput } from "@/lib/matching";
 import {
-  computePriorityScore,
-  rankByPriority,
+  rankForUser,
+  toRankableInputs,
+  getOpportunityCandidates,
+} from "@/lib/ranking";
+import {
   generateDailyBrief,
   generateWeeklyReport,
   summarizeBrief,
@@ -175,61 +178,37 @@ export async function saveWidgetLayout(
 
 export async function computePriorityScores(limit = 50): Promise<PriorityResult[]> {
   const userId = await resolveUserId();
-  const profile = await getActiveProfileForMatching(userId);
-  const linkedOppIds = new Set(
-    (
-      await prisma.projectOpportunity.findMany({
-        where: { project: { userId } },
-        select: { opportunityId: true },
-      })
-    ).map((l) => l.opportunityId),
-  );
-
-  const outcomes = await prisma.opportunityOutcome.groupBy({
-    by: ["outcome"],
-    where: { opportunity: { userId } },
-    _count: true,
-  });
-  const won = outcomes.find((o) => o.outcome === "APPROVED")?._count ?? 0;
-  const total = outcomes.reduce((s, o) => s + o._count, 0);
-  const historicalSuccess = total > 0 ? Math.round((won / total) * 100) : 50;
-
-  const opportunities = await prisma.opportunity.findMany({
-    where: { userId },
-    include: { score: true, savedLoot: true, source: true },
-    take: limit * 2,
-    orderBy: { updatedAt: "desc" },
+  const { opportunities, linkedSet } = await getOpportunityCandidates({
+    userId,
+    context: "EXECUTIVE",
+    candidateLimit: limit * 2,
   });
 
-  const results: PriorityResult[] = [];
-  for (const opp of opportunities) {
-    const match = profile
-      ? calculateProfileMatch(profile, opportunityToMatchingInput(opp))
-      : undefined;
-    const result = computePriorityScore({
-      opportunityId: opp.id,
-      lootScore: opp.score?.totalScore ?? 50,
-      deadlineDays: daysUntil(opp.deadline),
-      estimatedValue: opp.estimatedValue,
-      profileFit: match?.matchScore ?? 50,
-      projectRelevance: linkedOppIds.has(opp.id) ? 85 : 20,
-      historicalSuccess,
-      confidence: opp.source?.trustLevel === "VERIFIED" ? 90 : 70,
-      estimatedEffortHours: estimateTimeMinutes(opp.effortLevel) / 60,
-    });
+  const rankable = await toRankableInputs(userId, opportunities, linkedSet);
+  const ranked = rankForUser({
+    userId,
+    opportunities: rankable,
+    options: { context: "EXECUTIVE" },
+  });
 
-    await prisma.priorityScore.create({
-      data: {
-        opportunityId: opp.id,
-        totalScore: result.totalScore,
-        factors: JSON.stringify(result.factors),
-        explanation: result.summary,
-      },
-    });
-    results.push(result);
-  }
-
-  return rankByPriority(results).slice(0, limit);
+  return ranked
+    .filter((r) => !r.suppressed)
+    .slice(0, limit)
+    .map((r) => ({
+      opportunityId: r.opportunityId,
+      totalScore: r.rankScore,
+      factors: Object.values(r.factors)
+        .filter(Boolean)
+        .map((f) => ({
+        name: f!.label,
+        weight: f!.weight,
+        score: f!.normalized,
+        explanation: f!.explanation,
+      })),
+      summary: r.reasons[0] ?? `Priority score ${r.rankScore}`,
+      rankBand: r.rankBand,
+      version: r.version,
+    }));
 }
 
 export async function buildDailyBriefing(profileId?: string | null): Promise<DailyBrief> {

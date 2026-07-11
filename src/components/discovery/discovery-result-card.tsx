@@ -4,6 +4,14 @@ import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/lib/utils";
 import { SEARCH_CATEGORY_LABELS } from "@/lib/discovery/types";
 import type { RankedResult } from "@/lib/discovery/types";
+
+function formatRankBand(band?: string): string | null {
+  if (!band || band === "SUPPRESSED") return null;
+  return band
+    .split("_")
+    .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
+    .join(" ");
+}
 import type { OpportunityCategory } from "@/generated/prisma/client";
 import { Sparkles, MapPin, Clock } from "lucide-react";
 
@@ -58,7 +66,12 @@ export function DiscoveryResultCard({
           {matchScore != null && matchScore >= 60 && (
             <Badge variant="secondary" className="text-[10px]">{matchScore}% match</Badge>
           )}
-          <Badge variant="secondary" className="text-[10px]">Rank {ranking.totalRankScore}</Badge>
+          {formatRankBand(ranking.rankBand) && (
+            <Badge variant="default" className="text-[10px] shrink-0">
+              {formatRankBand(ranking.rankBand)}
+            </Badge>
+          )}
+          <Badge variant="secondary" className="text-[10px]">Loot Score: {lootScore ?? "—"}</Badge>
         </div>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">

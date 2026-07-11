@@ -7,8 +7,6 @@ import type {
 import {
   parseDiscoveryFilters,
   applyDiscoveryFilters,
-  rankOpportunity,
-  sortByRankScore,
   paginateResults,
   generateFeedSections,
   explainFeedItem,
@@ -26,9 +24,14 @@ import {
   type FilterableOpportunity,
   type RankedResult,
 } from "@/lib/discovery";
+import {
+  getOpportunityCandidates,
+  toRankableInputs,
+  rankForUser,
+  primaryRankReason,
+} from "@/lib/ranking";
 import { getActiveProfileForMatching } from "./profile";
 import { calculateProfileMatch, opportunityToMatchingInput } from "@/lib/matching";
-import { enrichWithIntelligence } from "./intelligence";
 import { requireProfileScope, whereProfileOwned } from "@/lib/auth/profile-scope";
 import { assertSavedSearchOwned, assertOpportunityOwned } from "@/lib/auth/ownership";
 import { auditSensitiveMutation } from "@/lib/auth/audit";
@@ -51,7 +54,7 @@ function setCache(key: string, data: unknown) {
 }
 
 function toFilterable(
-  opp: Awaited<ReturnType<typeof fetchAllOpportunities>>[number],
+  opp: Awaited<ReturnType<typeof fetchOpportunityCandidates>>[number],
   matchScore = 0
 ): FilterableOpportunity {
   return {
@@ -78,18 +81,13 @@ function toFilterable(
   };
 }
 
-async function fetchAllOpportunities(userId: string) {
-  return prisma.opportunity.findMany({
-    where: { userId },
-    include: {
-      score: true,
-      source: true,
-      tags: true,
-      requiredDocuments: true,
-      savedLoot: true,
-      analyses: { orderBy: { createdAt: "desc" }, take: 1 },
-    },
+async function fetchOpportunityCandidates(userId: string, candidateLimit = 250) {
+  const { opportunities } = await getOpportunityCandidates({
+    userId,
+    context: "DISCOVERY",
+    candidateLimit,
   });
+  return opportunities;
 }
 
 export interface DiscoverySearchResult {
@@ -114,7 +112,20 @@ export async function discoverySearch(
 
   const { userId, profileId: pid } = await requireProfileScope(profileId);
   const profile = await getActiveProfileForMatching(userId);
-  const allOpps = await fetchAllOpportunities(userId);
+  const { opportunities: allOpps, linkedSet } = await getOpportunityCandidates({
+    userId,
+    profileId: pid,
+    context: filters.q ? "SEARCH" : "DISCOVERY",
+    filters: {
+      categories: filters.categories,
+      minScore: filters.minScore,
+      minValue: filters.minValue,
+      maxValue: filters.maxValue,
+      legendaryOnly: filters.legendaryOnly,
+      q: filters.q,
+    },
+    candidateLimit: 250,
+  });
 
   let filterable = allOpps.map((opp) => {
     const match = profile
@@ -127,61 +138,38 @@ export async function discoverySearch(
 
   const semanticExpansion = filters.q ? expandSemanticQuery(filters.q) : undefined;
 
-  const withRanking = filterable.map((opp) => ({
-    ...opp,
-    ranking: rankOpportunity(
-      {
-        id: opp.id,
-        title: opp.title,
-        category: opp.category,
-        estimatedValue: opp.estimatedValue,
-        effortLevel: opp.effortLevel,
-        estimatedTimeMinutes: opp.estimatedTimeMinutes,
-        deadline: opp.deadline,
-        createdAt: opp.createdAt,
-        updatedAt: opp.updatedAt,
-        lootScore: opp.lootScore ?? 0,
-        matchScore: opp.matchScore ?? 0,
-        sourceTrustLevel: opp.sourceTrustLevel,
-        confidenceScore: allOpps.find((o) => o.id === opp.id)?.analyses[0]?.confidenceScore,
-      },
-      filters.q
-    ),
-  }));
+  const rankable = await toRankableInputs(userId, allOpps.filter((o) => filterable.some((f) => f.id === o.id)), linkedSet, filters.q);
+  const rankingContext = filters.q ? "SEARCH" as const : "DISCOVERY" as const;
+  const ranked = rankForUser({
+    userId,
+    profileId: pid,
+    opportunities: rankable,
+    options: { context: rankingContext, query: filters.q },
+  });
+  const rankMap = new Map(ranked.map((r) => [r.opportunityId, r]));
 
-  let enriched = withRanking as (typeof withRanking[number] & { intelligenceScore?: number })[];
+  const enriched = filterable.map((opp) => {
+    const r = rankMap.get(opp.id);
+    const ranking: RankedResult = {
+      opportunityId: opp.id,
+      totalRankScore: r?.rankScore ?? 0,
+      factors: r
+        ? Object.values(r.factors).filter(Boolean).map((f) => ({
+            name: f!.label,
+            score: f!.normalized,
+            weight: f!.weight,
+            explanation: f!.explanation,
+          }))
+        : [],
+      summary: r ? primaryRankReason(r) : "",
+      rankBand: r?.rankBand,
+      version: r?.version,
+    };
+    return { ...opp, ranking, intelligenceScore: r?.factors.userPreference.normalized };
+  });
+
   if (!filters.sortBy || filters.sortBy === "relevance" || filters.sortBy === "match") {
-    const intelInput = withRanking.map((item) => ({
-      ...allOpps.find((o) => o.id === item.id)!,
-      profileMatch: { matchScore: item.matchScore ?? 0 },
-    }));
-    const intel = await enrichWithIntelligence(intelInput);
-    enriched = withRanking.map((item) => {
-      const found = intel.find((i) => i.id === item.id);
-      return {
-        ...item,
-        intelligenceScore: found?.intelligenceScore,
-        ranking: rankOpportunity(
-          {
-            id: item.id,
-            title: item.title,
-            category: item.category,
-            estimatedValue: item.estimatedValue,
-            effortLevel: item.effortLevel,
-            estimatedTimeMinutes: item.estimatedTimeMinutes,
-            deadline: item.deadline,
-            createdAt: item.createdAt,
-            updatedAt: item.updatedAt,
-            lootScore: item.lootScore ?? 0,
-            matchScore: item.matchScore ?? 0,
-            sourceTrustLevel: item.sourceTrustLevel,
-            intelligenceScore: found?.intelligenceScore,
-          },
-          filters.q
-        ),
-      };
-    });
-    enriched = sortByRankScore(enriched);
+    enriched.sort((a, b) => b.ranking.totalRankScore - a.ranking.totalRankScore);
   } else {
     const dir = filters.sortDir === "asc" ? 1 : -1;
     enriched.sort((a, b) => {
@@ -331,7 +319,7 @@ export async function getDiscoveryDashboard(profileId?: string | null) {
   const { userId, profileId: pid } = await requireProfileScope(profileId);
   const profile = await getActiveProfileForMatching(userId);
 
-  const [analytics, history, savedSearches, allOpps] = await Promise.all([
+  const [analytics, history, savedSearches, candidateResult] = await Promise.all([
     prisma.searchAnalytics.findUnique({ where: { id: "global" } }),
     prisma.searchHistory.findMany({
       where: whereProfileOwned(pid),
@@ -343,8 +331,15 @@ export async function getDiscoveryDashboard(profileId?: string | null) {
       orderBy: { updatedAt: "desc" },
       take: 10,
     }),
-    fetchAllOpportunities(userId),
+    getOpportunityCandidates({
+      userId,
+      profileId: pid,
+      context: "DISCOVERY",
+      candidateLimit: 250,
+    }),
   ]);
+  const allOpps = candidateResult.opportunities;
+  const linkedSet = candidateResult.linkedSet;
 
   const filterable = allOpps.map((opp) => {
     const match = profile
@@ -359,7 +354,20 @@ export async function getDiscoveryDashboard(profileId?: string | null) {
     history.filter((h) => h.action === "VIEWED" && h.opportunityId).map((h) => h.opportunityId!)
   );
 
-  const feedSections = generateFeedSections(filterable, favoriteCategories, viewedIds);
+  const rankable = await toRankableInputs(userId, allOpps, linkedSet);
+  const ranked = rankForUser({
+    userId,
+    profileId: pid,
+    opportunities: rankable,
+    options: { context: "DISCOVERY" },
+  });
+  const rankScoreById = new Map(ranked.map((r) => [r.opportunityId, r.rankScore]));
+  const feedSections = generateFeedSections(
+    filterable,
+    favoriteCategories,
+    viewedIds,
+    rankScoreById,
+  );
   const recentQueries = getRecentQueries(
     history.map((h) => ({
       id: h.id,

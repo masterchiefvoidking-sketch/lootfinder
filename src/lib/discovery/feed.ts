@@ -19,8 +19,10 @@ export const FEED_DEFINITIONS: { feedType: DiscoveryFeedType; title: string; rea
 export function generateFeedSections(
   opportunities: FilterableOpportunity[],
   favoriteCategories: string[] = [],
-  viewedIds: Set<string> = new Set()
+  viewedIds: Set<string> = new Set(),
+  rankScoreById: Map<string, number> = new Map(),
 ): FeedSection[] {
+  const rankScore = (id: string, fallback: number) => rankScoreById.get(id) ?? fallback;
   const now = Date.now();
   const weekAgo = now - 7 * 24 * 60 * 60 * 1000;
   const twoWeeks = now + 14 * 24 * 60 * 60 * 1000;
@@ -42,7 +44,10 @@ export function generateFeedSections(
 
   const trending = opportunities
     .filter((o) => (o.lootScore ?? 0) >= 70)
-    .sort((a, b) => (b.lootScore ?? 0) - (a.lootScore ?? 0))
+    .sort(
+      (a, b) =>
+        rankScore(b.id, b.lootScore ?? 0) - rankScore(a.id, a.lootScore ?? 0),
+    )
     .slice(0, 6);
   if (trending.length) {
     sections.push({
@@ -54,8 +59,11 @@ export function generateFeedSections(
   }
 
   const recommended = opportunities
-    .filter((o) => (o.matchScore ?? 0) >= 60)
-    .sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0))
+    .filter((o) => (o.matchScore ?? 0) >= 40)
+    .sort(
+      (a, b) =>
+        rankScore(b.id, b.matchScore ?? 0) - rankScore(a.id, a.matchScore ?? 0),
+    )
     .slice(0, 6);
   if (recommended.length) {
     sections.push({
@@ -105,6 +113,10 @@ export function generateFeedSections(
 
   const missed = opportunities
     .filter((o) => !viewedIds.has(o.id) && (o.lootScore ?? 0) >= 75)
+    .sort(
+      (a, b) =>
+        rankScore(b.id, b.lootScore ?? 0) - rankScore(a.id, a.lootScore ?? 0),
+    )
     .slice(0, 6);
   if (missed.length) {
     sections.push({
