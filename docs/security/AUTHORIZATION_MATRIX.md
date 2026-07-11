@@ -33,6 +33,9 @@ Cross-user access is **denied by default**. Authorization is enforced server-sid
 | IntelligenceSettings / LearnedPreferences | `User` (1:1) | `userId` unique | `userId` unique | Learning export scoped |
 | Source / SourceRegistry | System catalog | Authenticated read | Admin review actions scoped to user submissions | Global reference data |
 | VerificationRun / Evidence | Opportunity-linked | Via opportunity `userId` | Via opportunity ownership | Synthetic demo tagged |
+| IncomeRecord / SavingsRecord / AssetRecord | `User → Profile` | `userId` via profile | `assertIncomeRecordOwned` / `assertSavingsRecordOwned` | Wealth export scoped |
+| FundingSource | `User → Project` | `assertProjectOwned` | `assertProjectOwned` | Funding export scoped |
+| Financial summary (Phase 2C) | `User` / `Profile` / `Project` | `getFinancialSummaryFor*` requires `userId` | N/A (read-only aggregate) | Provenance scoped to owner |
 
 ## Explicitly global / system data
 
