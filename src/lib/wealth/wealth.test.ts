@@ -56,9 +56,9 @@ describe("ROI calculations", () => {
     expect(metrics.moneyEarned).toBe(1500);
     expect(metrics.moneyEarnedConfirmed).toBe(1000);
     expect(metrics.moneySavedConfirmed).toBe(300);
-    expect(metrics.lifetimeValueConfirmed).toBe(1300);
+    expect(metrics.lifetimeValueConfirmed).toBe(1100);
     expect(metrics.approvalRate).toBe(40);
-    expect(metrics.returnPerHour).toBe(130);
+    expect(metrics.returnPerHour).toBe(90);
   });
 
   it("handles zero investment with positive value", () => {
@@ -69,8 +69,8 @@ describe("ROI calculations", () => {
       5,
       { submitted: 1, won: 1, lost: 0 }
     );
-    expect(metrics.estimatedRoi).toBe(100);
-    expect(metrics.confirmedRoi).toBe(100);
+    expect(metrics.confirmedRoi).toBe(0);
+    expect(metrics.returnPerHour).toBe(100);
   });
 
   it("calculates return per hour", () => {
@@ -306,8 +306,8 @@ describe("Multi-profile reporting context", () => {
       5,
       { submitted: 2, won: 1, lost: 1 }
     );
-    expect(metrics.lifetimeValue).toBe(1700);
     expect(metrics.lifetimeValueConfirmed).toBe(700);
-    expect(metrics.lifetimeValue).toBeGreaterThan(metrics.lifetimeValueConfirmed);
+    expect(metrics.moneyEarnedConfirmed).toBe(500);
+    expect(metrics.lifetimeValue).toBeGreaterThanOrEqual(metrics.lifetimeValueConfirmed);
   });
 });

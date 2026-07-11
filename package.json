@@ -12,6 +12,7 @@
     "test:e2e": "playwright test",
     "verify:notifications": "npx tsx scripts/verify-notification-migration.ts",
     "verify:ranking": "npx tsx scripts/verify-ranking.ts",
+    "verify:financial-truth": "npx tsx scripts/verify-financial-truth.ts",
     "typecheck": "tsc --noEmit",
     "db:migrate": "prisma migrate dev",
     "db:seed": "node -r tsconfig-paths/register --import tsx prisma/seed.ts",

@@ -1,9 +1,15 @@
 import { prisma } from "@/lib/prisma";
 import { resolveUserId } from "@/lib/auth/scoping";
 import { EFFORT_TIME_MINUTES } from "@/lib/command-center/constants";
+import {
+  getFinancialSummaryForUser,
+  minorToDollars,
+  calculateReturnPerHour,
+  loadFinancialValues,
+} from "@/lib/finance";
 
 export async function generateReports(userId: string) {
-  const [opportunities, timeline, sources] = await Promise.all([
+  const [opportunities, timeline, sources, summary, values] = await Promise.all([
     prisma.opportunity.findMany({
       where: { userId },
       include: { score: true, savedLoot: true, source: true },
@@ -12,11 +18,13 @@ export async function generateReports(userId: string) {
       where: { type: { in: ["APPLICATION_SUBMITTED", "WON", "STATUS_CHANGED"] } },
     }),
     prisma.source.findMany({ include: { opportunities: { include: { savedLoot: true, score: true } } } }),
+    getFinancialSummaryForUser(userId),
+    loadFinancialValues({ userId }),
   ]);
 
   const submitted = timeline.filter((t) => t.type === "APPLICATION_SUBMITTED").length;
   const won = opportunities.filter((o) => o.savedLoot?.status === "WON");
-  const moneyWon = won.reduce((s, o) => s + o.estimatedValue, 0);
+  const moneyWonConfirmed = minorToDollars(summary.confirmedMoneyReceived);
   const scores = opportunities.map((o) => o.score?.totalScore ?? 0).filter(Boolean);
   const avgScore = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
 
@@ -53,7 +61,9 @@ export async function generateReports(userId: string) {
   const successRate = closed.length
     ? Math.round((won.length / closed.length) * 100)
     : 0;
-  const estimatedRoi = timeInvested > 0 ? Math.round((moneyWon / (timeInvested / 60)) * 100) / 100 : 0;
+
+  const confirmedRph = calculateReturnPerHour(values, summary.hoursInvested, "confirmed");
+  const confirmedRoi = summary.confirmedRoiPercent;
 
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -64,7 +74,10 @@ export async function generateReports(userId: string) {
 
   return {
     applicationsSubmitted: submitted,
-    moneyWon,
+    moneyWon: moneyWonConfirmed,
+    moneyWonEstimatedPipeline: minorToDollars(summary.estimatedPotentialValue),
+    confirmedNetBenefit: minorToDollars(summary.confirmedNetBenefit),
+    financialVersion: summary.version,
     avgScore,
     sourcePerformance,
     categoryPerformance: Object.entries(byCategory).map(([category, data]) => ({
@@ -72,12 +85,17 @@ export async function generateReports(userId: string) {
       ...data,
     })),
     timeInvestedMinutes: timeInvested,
-    estimatedRoi,
+    confirmedRoi,
+    estimatedRoi: summary.estimatedRoiPercent,
+    returnPerHour: confirmedRph.amountMinorPerHour
+      ? minorToDollars(confirmedRph.amountMinorPerHour)
+      : null,
     successRate,
     monthlySummary: {
       added: monthly.length,
       won: monthly.filter((o) => o.savedLoot?.status === "WON").length,
       value: monthly.reduce((s, o) => s + o.estimatedValue, 0),
+      confirmedValue: minorToDollars(summary.confirmedNetBenefit),
     },
     yearlySummary: {
       added: yearly.length,

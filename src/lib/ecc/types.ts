@@ -74,6 +74,13 @@ export interface FinancialSnapshot {
   returnPerHour: number;
   activeFundingRequests: number;
   estimatedOutstandingValue: number;
+  confirmedMoneyReceived?: number;
+  confirmedMoneySaved?: number;
+  estimatedPotentialValue?: number;
+  awardedNotReceived?: number;
+  currency?: string;
+  version?: string;
+  warnings?: string[];
 }
 
 export interface RiskItem {

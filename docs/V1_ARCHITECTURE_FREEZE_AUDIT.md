@@ -949,6 +949,10 @@ Consolidated opportunity prioritization into `src/lib/ranking/` with `rankForUse
 
 **Remaining ranking debt:** Pipeline board may still load unbounded opportunities; ranking snapshots not materialized.
 
+## Phase 2C — Canonical Financial Truth (Complete)
+
+Consolidated ROI, savings, and financial metrics into `src/lib/finance/` with explicit estimated vs confirmed states. See `docs/finance/PHASE_2C_REPORT.md`.
+
 ---
 
 # Architecture Freeze Policy
