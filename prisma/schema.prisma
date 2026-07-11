@@ -31,6 +31,7 @@ model User {
   connectors    Connector[]
   automationRules AutomationRule[]
   notifications Notification[]
+  notificationPreferences NotificationPreference[]
   importDrafts  ImportDraft[]
   savedFilters  SavedOpportunityFilter[]
   intelligenceSettings IntelligenceSettings?
@@ -306,6 +307,66 @@ enum NotificationType {
   DUPLICATE_FOUND
   SOURCE_NEEDS_REVIEW
   FOLLOW_UP_DUE
+  OPPORTUNITY_DISCOVERED
+  OPPORTUNITY_SCORE_CHANGED
+  OPPORTUNITY_EXPIRING
+  DEADLINE_APPROACHING
+  AUTOMATION_COMPLETED
+  AUTOMATION_FAILED
+  AUTOMATION_BLOCKED
+  RADAR_CHANGE_DETECTED
+  APPLICATION_ACTION_REQUIRED
+  APPLICATION_STATUS_CHANGED
+  PROJECT_TASK_DUE
+  DOCUMENT_EXPIRING
+  FUNDING_STATUS_CHANGED
+  FINANCIAL_OUTCOME_CONFIRMED
+  CONNECTOR_ATTENTION_REQUIRED
+  VERIFICATION_CONFLICT_FOUND
+  APPROVAL_REQUIRED
+  SECURITY_EVENT
+  SYSTEM_NOTICE
+  REMINDER_DUE
+  MARKETPLACE_PRICE_ALERT
+}
+
+enum NotificationCategory {
+  OPPORTUNITY
+  DEADLINE
+  AUTOMATION
+  RADAR
+  APPLICATION
+  PROJECT
+  DOCUMENT
+  FUNDING
+  FINANCIAL
+  CONNECTOR
+  VERIFICATION
+  SECURITY
+  APPROVAL
+  SYSTEM
+}
+
+enum NotificationPriority {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+  INFORMATIONAL
+}
+
+enum NotificationSourceType {
+  OPPORTUNITY
+  PROJECT
+  APPLICATION
+  DOCUMENT
+  AUTOMATION
+  RADAR_EVENT
+  CONNECTOR
+  APPROVAL
+  REMINDER
+  SOURCE
+  LISTING
 }
 
 enum ApprovalType {
@@ -1073,6 +1134,7 @@ model UserProfile {
   searchRecommendations SearchRecommendation[]
   executiveDashboards   ExecutiveDashboard[]
   executiveNotifications ExecutiveNotification[]
+  notifications          Notification[]
   dashboardLayouts      DashboardLayout[]
   connectors            Connector[]
   connectorCredentials  ConnectorCredential[]
@@ -1653,22 +1715,72 @@ model AutomationEvent {
 }
 
 model Notification {
-  id            String           @id @default(cuid())
+  id            String                 @id @default(cuid())
   userId        String
-  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profileId     String?
+  profile       UserProfile?           @relation(fields: [profileId], references: [id], onDelete: SetNull)
+
   type          NotificationType
+  category      NotificationCategory   @default(SYSTEM)
+  priority      NotificationPriority   @default(MEDIUM)
+
   title         String
   message       String
-  opportunityId String?
-  opportunity   Opportunity?     @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
-  sourceId      String?
-  isRead        Boolean          @default(false)
-  isSuppressed  Boolean          @default(false)
-  createdAt     DateTime         @default(now())
 
-  @@index([userId, isRead, createdAt])
-  @@index([isRead, createdAt])
+  sourceType    NotificationSourceType?
+  sourceId      String?
+
+  actionUrl     String?
+  actionLabel   String?
+
+  dedupeKey     String?
+
+  opportunityId String?
+  opportunity   Opportunity?           @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  legacySourceId String?
+
+  isRead        Boolean                @default(false)
+  readAt        DateTime?
+  snoozedUntil  DateTime?
+  dismissedAt   DateTime?
+  archivedAt    DateTime?
+  expiresAt     DateTime?
+  occurredAt    DateTime               @default(now())
+
+  isSuppressed  Boolean                @default(false)
+  metadata      String                 @default("{}")
+  migratedFrom  String?
+
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@index([userId, archivedAt])
+  @@index([userId, dismissedAt])
+  @@index([userId, snoozedUntil])
+  @@index([userId, category, createdAt])
+  @@index([userId, priority, createdAt])
+  @@index([userId, expiresAt])
   @@index([type])
+}
+
+model NotificationPreference {
+  id              String                  @id @default(cuid())
+  userId          String
+  user            User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category        NotificationCategory?
+  type            NotificationType?
+  enabled         Boolean                 @default(true)
+  minimumPriority NotificationPriority?
+  includeInDigest Boolean                 @default(true)
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  @@index([userId])
+  @@unique([userId, category, type])
 }
 
 model ScheduledCheck {

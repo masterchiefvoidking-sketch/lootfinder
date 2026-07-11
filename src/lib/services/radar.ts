@@ -8,6 +8,7 @@ import type {
 import { getActiveProfileForMatching } from "./profile";
 import { requireProfileScope, whereProfileOwned } from "@/lib/auth/profile-scope";
 import { assertWatchlistOwned } from "@/lib/auth/ownership";
+import { publishNotification } from "@/lib/notifications";
 import { calculateProfileMatch, opportunityToMatchingInput } from "@/lib/matching";
 import { estimateTimeMinutes } from "./command-center";
 import {
@@ -289,6 +290,32 @@ async function createRadarEvent(data: {
         digestMode: settings.digestMode,
       },
     });
+
+    const oppOwner = await prisma.opportunity.findUnique({
+      where: { id: data.opportunityId },
+      select: { userId: true },
+    });
+    if (oppOwner) {
+      const priority =
+        data.severity === "CRITICAL"
+          ? "CRITICAL"
+          : data.severity === "IMPORTANT"
+            ? "HIGH"
+            : "MEDIUM";
+      await publishNotification({
+        userId: oppOwner.userId,
+        profileId: profile?.id ?? null,
+        type: "RADAR_CHANGE_DETECTED",
+        category: "RADAR",
+        priority,
+        title: data.title,
+        message: data.summary,
+        source: { type: "RADAR_EVENT", id: event.id },
+        action: { label: "View change", url: `/radar/diff/${event.id}` },
+        dedupe: { key: `radar:${event.id}` },
+        opportunityId: data.opportunityId,
+      });
+    }
   }
 
   if (data.watchlistId) {

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import type { ReminderRecurrence } from "@/generated/prisma/client";
 import { recordTimelineEvent } from "./timeline";
+import { publishNotification } from "@/lib/notifications";
 
 export interface CreateReminderInput {
   opportunityId?: string;
@@ -67,7 +68,47 @@ export async function completeReminder(id: string) {
   });
 }
 
+export async function publishDueReminderNotifications(userId?: string) {
+  const now = new Date();
+  const in24h = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const reminders = await prisma.reminder.findMany({
+    where: {
+      isCompleted: false,
+      notifyDashboard: true,
+      dueAt: { lte: in24h },
+      ...(userId
+        ? { opportunity: { userId } }
+        : {}),
+    },
+    include: {
+      opportunity: { select: { id: true, title: true, userId: true } },
+    },
+  });
+
+  for (const reminder of reminders) {
+    const ownerId = reminder.opportunity?.userId;
+    if (!ownerId) continue;
+    await publishNotification({
+      userId: ownerId,
+      type: "REMINDER_DUE",
+      category: "DEADLINE",
+      priority: "HIGH",
+      title: reminder.title,
+      message: reminder.opportunity
+        ? `Reminder for ${reminder.opportunity.title}`
+        : reminder.title,
+      source: { type: "REMINDER", id: reminder.id },
+      action: reminder.opportunityId
+        ? { label: "View opportunity", url: `/opportunities/${reminder.opportunityId}` }
+        : { label: "View reminders", url: "/automations/reminders" },
+      dedupe: { key: `reminder:${reminder.id}:${reminder.dueAt.toISOString()}` },
+      opportunityId: reminder.opportunityId,
+    });
+  }
+}
+
 export async function getDueDashboardReminders() {
+  await publishDueReminderNotifications();
   const now = new Date();
   const in24h = new Date(now.getTime() + 24 * 60 * 60 * 1000);
   return prisma.reminder.findMany({

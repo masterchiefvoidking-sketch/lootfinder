@@ -19,7 +19,7 @@ export default defineConfig({
         webServer: {
           command: "npm run start",
           url: "http://localhost:3000/sign-in",
-          reuseExistingServer: true,
+          reuseExistingServer: false,
           timeout: 180_000,
         },
       }),

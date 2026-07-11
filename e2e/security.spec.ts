@@ -18,6 +18,7 @@ test.describe("Anonymous access", () => {
 
   test("allows public sign-in page", async ({ page }) => {
     await page.goto("/sign-in");
+    await page.getByLabel(/email/i).waitFor({ timeout: 30_000 });
     await expect(page.getByLabel(/email/i)).toBeVisible();
     await expect(page.getByLabel(/password/i)).toBeVisible();
   });
@@ -26,6 +27,7 @@ test.describe("Anonymous access", () => {
 test.describe("Authenticated access", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/sign-in");
+    await page.getByLabel(/email/i).waitFor({ timeout: 30_000 });
     await page.getByLabel(/email/i).fill(SEED_EMAIL);
     await page.getByLabel(/password/i).fill(SEED_PASSWORD);
     await page.getByRole("button", { name: /sign in/i }).click();
@@ -47,6 +49,7 @@ test.describe("Authenticated access", () => {
 test.describe("Cross-user route safety", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/sign-in");
+    await page.getByLabel(/email/i).waitFor({ timeout: 30_000 });
     await page.getByLabel(/email/i).fill(SEED_EMAIL);
     await page.getByLabel(/password/i).fill(SEED_PASSWORD);
     await page.getByRole("button", { name: /sign in/i }).click();

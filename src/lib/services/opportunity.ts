@@ -21,6 +21,7 @@ import {
   runRulesForOpportunity,
 } from "@/lib/services/automation";
 import { refreshSourceMetrics } from "@/lib/services/source-intelligence";
+import { publishNotification } from "@/lib/notifications";
 
 async function getProfileForScoring(userId: string) {
   return getActiveProfileForMatching(userId);
@@ -155,26 +156,34 @@ export async function processOpportunity(data: OpportunityFormData, userId: stri
   await seedChecklistForOpportunity(opportunity.id);
 
   if (scoreBreakdown.totalScore >= 75 && scoreBreakdown.recommendedAction !== "ignore") {
-    await prisma.alert.create({
-      data: {
-        opportunityId: opportunity.id,
-        type: "HIGH_SCORE",
-        title: `Hot loot found: ${opportunity.title}`,
-        message: `Scored ${scoreBreakdown.totalScore}/100 — ${scoreBreakdown.explanation}`,
-      },
+    await publishNotification({
+      userId,
+      type: "OPPORTUNITY_DISCOVERED",
+      category: "OPPORTUNITY",
+      priority: "HIGH",
+      title: `Hot loot found: ${opportunity.title}`,
+      message: `Scored ${scoreBreakdown.totalScore}/100 — ${scoreBreakdown.explanation}`,
+      source: { type: "OPPORTUNITY", id: opportunity.id },
+      action: { label: "View opportunity", url: `/opportunities/${opportunity.id}` },
+      dedupe: { key: `opportunity-high-score:${opportunity.id}` },
+      opportunityId: opportunity.id,
     });
   }
 
   if (deadline) {
     const daysUntil = (deadline.getTime() - Date.now()) / (1000 * 60 * 60 * 24);
     if (daysUntil > 0 && daysUntil <= 7) {
-      await prisma.alert.create({
-        data: {
-          opportunityId: opportunity.id,
-          type: "DEADLINE_SOON",
-          title: `Deadline soon: ${opportunity.title}`,
-          message: `Only ${Math.ceil(daysUntil)} days left to act.`,
-        },
+      await publishNotification({
+        userId,
+        type: "DEADLINE_APPROACHING",
+        category: "DEADLINE",
+        priority: "HIGH",
+        title: `Deadline soon: ${opportunity.title}`,
+        message: `Only ${Math.ceil(daysUntil)} days left to act.`,
+        source: { type: "OPPORTUNITY", id: opportunity.id },
+        action: { label: "View opportunity", url: `/opportunities/${opportunity.id}` },
+        dedupe: { key: `deadline:${opportunity.id}:7d` },
+        opportunityId: opportunity.id,
       });
     }
   }
@@ -349,15 +358,25 @@ export async function updateSavedLootStatus(
 }
 
 export async function getAlerts(userId: string) {
-  return prisma.alert.findMany({
-    where: { opportunity: { userId } },
-    include: { opportunity: { include: { score: true } } },
-    orderBy: { createdAt: "desc" },
+  const { listNotifications } = await import("@/lib/notifications");
+  const { items } = await listNotifications({
+    userId,
+    category: ["OPPORTUNITY", "DEADLINE"],
+    limit: 50,
   });
+  return items;
 }
 
-export async function markAlertRead(id: string) {
-  return prisma.alert.update({ where: { id }, data: { isRead: true } });
+export async function markAlertRead(userId: string, id: string) {
+  const { markNotificationRead } = await import("@/lib/notifications");
+  const notification = await prisma.notification.findFirst({
+    where: { id, userId },
+    select: { id: true },
+  });
+  if (notification) {
+    return markNotificationRead(userId, id);
+  }
+  return markNotificationRead(userId, `alert-${id}`);
 }
 
 export async function getDashboardStats(userId: string) {

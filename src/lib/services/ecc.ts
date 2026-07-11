@@ -11,7 +11,8 @@ import { requireProfileScope, whereProfileOwned } from "@/lib/auth/profile-scope
 import { getActiveProfileForMatching } from "./profile";
 import { getDueDashboardReminders } from "./reminders";
 import { getWealthDashboard, getWealthGoals } from "./wealth";
-import { getAutomationDashboard, getNotifications, getPendingApprovals } from "./automation";
+import { getAutomationDashboard, getPendingApprovals } from "./automation";
+import { listActiveNotifications, dismissNotification as dismissCanonicalNotification, snoozeNotification as snoozeCanonicalNotification } from "@/lib/notifications";
 import { getPlannerDashboard } from "./planner";
 import { getMarketplaceDashboard } from "./marketplace";
 import { getVaultDashboard } from "./vault";
@@ -997,21 +998,9 @@ export async function executiveSearch(query: string, limit = 20): Promise<Search
 }
 
 export async function getExecutiveNotifications(profileId?: string | null) {
-  const { profileId: pid, userId } = await requireProfileScope(profileId);
-  const [eccNotifs, autoNotifs] = await Promise.all([
-    prisma.executiveNotification.findMany({
-      where: {
-        ...whereProfileOwned(pid),
-        isDismissed: false,
-        OR: [{ snoozedUntil: null }, { snoozedUntil: { lt: new Date() } }],
-      },
-      orderBy: [{ priority: "asc" }, { createdAt: "desc" }],
-      take: 50,
-    }),
-    getNotifications(userId, true),
-  ]);
-
-  return { eccNotifs, autoNotifs };
+  const { userId } = await requireProfileScope(profileId);
+  const notifications = await listActiveNotifications(userId, false, 50);
+  return { notifications };
 }
 
 export async function refreshSystemHealth() {
@@ -1292,45 +1281,54 @@ export async function seedEccData() {
     }
   }
 
-  const notifCount = await prisma.executiveNotification.count();
+  const notifCount = await prisma.notification.count({
+    where: { migratedFrom: "ExecutiveNotification" },
+  });
   if (notifCount === 0) {
-    await prisma.executiveNotification.createMany({
-      data: [
-        {
-          priority: "CRITICAL",
-          title: "Deadline approaching",
-          message: "3 opportunities expire this week",
-          category: "deadline",
-        },
-        {
-          priority: "HIGH",
-          title: "Application needs review",
-          message: "SBA Microloan application is ready for final review",
-          category: "application",
-        },
-        {
-          priority: "INFORMATIONAL",
-          title: "Weekly report available",
-          message: "Your weekly executive report has been generated",
-          category: "report",
-        },
-      ],
+    const { profileId: pid } = await requireProfileScope(null);
+    const { publishNotification } = await import("@/lib/notifications");
+    await publishNotification({
+      userId,
+      profileId: pid,
+      type: "SYSTEM_NOTICE",
+      category: "DEADLINE",
+      priority: "CRITICAL",
+      title: "Deadline approaching",
+      message: "3 opportunities expire this week",
+      dedupe: { key: "ecc-seed:deadline" },
+      migratedFrom: "ExecutiveNotification",
+    });
+    await publishNotification({
+      userId,
+      profileId: pid,
+      type: "APPLICATION_ACTION_REQUIRED",
+      category: "APPLICATION",
+      priority: "HIGH",
+      title: "Application needs review",
+      message: "SBA Microloan application is ready for final review",
+      dedupe: { key: "ecc-seed:application" },
+      migratedFrom: "ExecutiveNotification",
+    });
+    await publishNotification({
+      userId,
+      profileId: pid,
+      type: "SYSTEM_NOTICE",
+      category: "SYSTEM",
+      priority: "INFORMATIONAL",
+      title: "Weekly report available",
+      message: "Your weekly executive report has been generated",
+      dedupe: { key: "ecc-seed:report" },
+      migratedFrom: "ExecutiveNotification",
     });
   }
 }
 
-export async function snoozeNotification(id: string, until: Date) {
-  return prisma.executiveNotification.update({
-    where: { id },
-    data: { snoozedUntil: until },
-  });
+export async function snoozeNotification(userId: string, id: string, until: Date) {
+  return snoozeCanonicalNotification(userId, id, until);
 }
 
-export async function dismissNotification(id: string) {
-  return prisma.executiveNotification.update({
-    where: { id },
-    data: { isDismissed: true },
-  });
+export async function dismissNotification(userId: string, id: string) {
+  return dismissCanonicalNotification(userId, id);
 }
 
 export async function resolveDecision(

@@ -9,7 +9,7 @@ const links = [
   { href: "/", label: "Dashboard", icon: Compass },
   { href: "/sources", label: "Sources", icon: Database },
   { href: "/opportunities/new", label: "Add Loot", icon: Plus },
-  { href: "/alerts", label: "Alerts", icon: Bell },
+  { href: "/notifications", label: "Alerts", icon: Bell },
   { href: "/profile", label: "Profile", icon: User },
 ];
 
