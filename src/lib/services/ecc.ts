@@ -673,8 +673,11 @@ export async function getRiskCenter(profileId?: string | null): Promise<RiskItem
       }),
       prisma.automationRule.findMany({ where: { isActive: false }, take: 5 }),
       prisma.opportunity.findMany({
-        where: { score: { totalScore: { lt: 40 } }, savedLoot: { isNot: null } },
-        include: { score: true },
+        where: {
+          opportunityVerification: { confidenceScore: { lt: 40 } },
+          savedLoot: { isNot: null },
+        },
+        include: { opportunityVerification: true },
         take: 5,
       }),
     ]);

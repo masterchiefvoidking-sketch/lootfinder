@@ -208,7 +208,7 @@ export async function getWealthDashboard(profileId?: string): Promise<WealthDash
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const yearStart = new Date(now.getFullYear(), 0, 1);
 
-  const [income, savings, opportunities, outcomes, analyses] = await Promise.all([
+  const [income, savings, opportunities, outcomes] = await Promise.all([
     prisma.incomeRecord.findMany({ where: profileWhere, include: { opportunity: { include: { source: true } } } }),
     prisma.savingsRecord.findMany({ where: profileWhere, include: { opportunity: { include: { source: true } } } }),
     prisma.opportunity.findMany({
@@ -216,7 +216,6 @@ export async function getWealthDashboard(profileId?: string): Promise<WealthDash
       include: { savedLoot: true, score: true, source: true, outcomes: true },
     }),
     prisma.opportunityOutcome.findMany({ where: { opportunity: { userId } }, include: { opportunity: true } }),
-    prisma.opportunityAnalysis.findMany({ where: { opportunity: { userId } }, orderBy: { createdAt: "desc" } }),
   ]);
 
   const sumInRange = (records: { amount: number; createdAt: Date; status: string }[], start: Date) => ({
@@ -288,7 +287,14 @@ export async function getWealthDashboard(profileId?: string): Promise<WealthDash
       deadlineMissed: o.deadline ? o.deadline < now : false,
     }));
 
-  const analysisMap = new Map(analyses.map((a) => [a.opportunityId, a.confidenceScore]));
+  const analysisMap = new Map(
+    (
+      await prisma.opportunityVerification.findMany({
+        where: { opportunity: { userId } },
+        select: { opportunityId: true, confidenceScore: true },
+      })
+    ).map((v) => [v.opportunityId, v.confidenceScore]),
+  );
 
   const rankable = opportunities
     .filter((o) => o.savedLoot?.status === "WON" || outcomes.some((oc) => oc.opportunityId === o.id))
