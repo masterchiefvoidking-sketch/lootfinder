@@ -1,0 +1,18 @@
+{
+  "name": "LootFinder Field",
+  "short_name": "LootFinder",
+  "description": "Field operations for contractors — capture, sync, and act on opportunities anywhere.",
+  "start_url": "/field",
+  "display": "standalone",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -31,6 +31,8 @@ import {
   Plug,
   Radar,
   Shield,
+  Smartphone,
+  HardHat,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { UserSessionIndicator } from "@/components/auth/user-session-indicator";
@@ -40,6 +42,8 @@ import { MobileNavSheet } from "@/components/ux/mobile-nav-sheet";
 const sidebarLinks = [
   { href: "/", label: "Command Center", icon: LayoutDashboard },
   { href: "/discover", label: "Discover", icon: Compass },
+  { href: "/field", label: "Field", icon: Smartphone },
+  { href: "/business", label: "Business", icon: HardHat },
   { href: "/timeline", label: "Activity", icon: Activity },
   { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/projects", label: "Projects", icon: FolderKanban },
