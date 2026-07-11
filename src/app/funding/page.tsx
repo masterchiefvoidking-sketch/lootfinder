@@ -6,7 +6,9 @@ import { formatCurrency } from "@/lib/utils";
 import { PROJECT_TYPE_LABELS, COMPATIBILITY_DISCLAIMER } from "@/lib/funding";
 import type { ProjectType } from "@/generated/prisma/client";
 import { ProjectWizard } from "@/components/funding/project-wizard";
-import { Layers, Plus, Target } from "lucide-react";
+import { PageHeader } from "@/components/ux/page-header";
+import { EmptyState } from "@/components/ux/empty-state";
+import { Layers, Target } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -15,26 +17,24 @@ export default async function FundingPage() {
   const projects = await getFundingProjects();
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <Layers className="h-6 w-6 text-primary" />
-          Funding Stack Planner
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
-          Organize grants, rebates, incentives, and financing into compatible funding stacks.
-          {COMPATIBILITY_DISCLAIMER}
-        </p>
-      </div>
+    <div className="page-container page-section">
+      <PageHeader
+        title="Funding Stack Planner"
+        description={`Organize grants, rebates, incentives, and financing into compatible funding stacks. ${COMPATIBILITY_DISCLAIMER}`}
+        icon={Layers}
+        breadcrumbs={[{ label: "Command Center", href: "/" }, { label: "Funding" }]}
+      />
 
       <ProjectWizard />
 
       {projects.length === 0 ? (
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            No projects yet. Use the wizard above to create your first funding plan.
-          </CardContent>
-        </Card>
+        <EmptyState
+          icon={Layers}
+          title="No funding plans yet"
+          description="Use the wizard above to create your first project and stack compatible funding sources."
+          primaryAction={{ label: "View projects", href: "/projects" }}
+          secondaryAction={{ label: "Discover grants", href: "/discover" }}
+        />
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {projects.map((project) => {

@@ -8,7 +8,9 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Plug, ArrowLeft } from "lucide-react";
+import { PageHeader } from "@/components/ux/page-header";
+import { EmptyState } from "@/components/ux/empty-state";
+import { Plug } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -28,29 +30,32 @@ export default async function ConnectorsPage() {
   const healthMap = new Map(healthRows.map((h) => [h.id, h.health]));
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 space-y-6">
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/integrations">
-            <ArrowLeft className="h-4 w-4" />
-            Hub
-          </Link>
-        </Button>
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <Plug className="h-6 w-6 text-primary" />
-          Connectors
-        </h1>
-      </div>
-
-      <p className="text-sm text-muted-foreground max-w-3xl">
-        Canonical connector registry — manual, mock, and disabled integrations are labeled truthfully.
-        No connector performs prohibited scraping.
-      </p>
+    <div className="page-container page-section max-w-5xl">
+      <PageHeader
+        title="Connectors"
+        description="Connect data sources safely. Every connector is labeled with its real capabilities — no hidden scraping."
+        icon={Plug}
+        breadcrumbs={[
+          { label: "Integrations", href: "/integrations" },
+          { label: "Connectors" },
+        ]}
+        actions={
+          <Button size="sm" asChild>
+            <Link href="/integrations">Integration Hub</Link>
+          </Button>
+        }
+      />
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Your Installations</h2>
         {installations.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No connectors installed. Connect from Integration Hub.</p>
+          <EmptyState
+            icon={Plug}
+            title="No connectors installed"
+            description="Install a connector from the Integration Hub to import opportunities from CSV, JSON, or approved sources."
+            primaryAction={{ label: "Open Integration Hub", href: "/integrations" }}
+            secondaryAction={{ label: "Browse catalog", href: "/sources/connectors" }}
+          />
         ) : (
           installations.map((inst) => {
             const def = definitions.find((d) => d.key === inst.connectorKey || d.legacyRegistryId === inst.registryId);
@@ -72,12 +77,14 @@ export default async function ConnectorsPage() {
                 <CardContent className="text-sm space-y-1">
                   <p className="text-xs text-muted-foreground font-mono">{inst.connectorKey || inst.registryId}</p>
                   {def && (
-                    <p className="text-xs">Compliance: {def.compliance.status} · Credential: {inst.credentialState}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Compliance: {def.compliance.status} · Credential: {inst.credentialState}
+                    </p>
                   )}
                   {health?.reasons?.[0] && (
-                    <p className="text-xs text-amber-600">{health.reasons[0]}</p>
+                    <p className="text-xs text-amber-400">{health.reasons[0]}</p>
                   )}
-                  <Link href={`/integrations/${inst.id}`} className="text-primary text-xs hover:underline">
+                  <Link href={`/integrations/${inst.id}`} className="text-primary text-xs hover:underline min-h-[32px] inline-flex items-center">
                     Manage →
                   </Link>
                 </CardContent>
@@ -103,7 +110,7 @@ export default async function ConnectorsPage() {
             </Card>
           ))}
         </div>
-        <Link href="/sources/connectors" className="text-primary text-sm hover:underline">
+        <Link href="/sources/connectors" className="text-primary text-sm hover:underline min-h-[32px] inline-flex items-center">
           View full source connector catalog →
         </Link>
       </section>

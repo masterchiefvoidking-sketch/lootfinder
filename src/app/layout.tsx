@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { CommandCenterShell } from "@/components/layout/command-center-shell";
 import { AuthSessionProvider } from "@/components/auth/session-provider";
+import { AppUxProviders } from "@/components/ux/app-providers";
+import { SkipLink } from "@/components/ux/skip-link";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -27,8 +29,11 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
+        <SkipLink />
         <AuthSessionProvider>
-          <CommandCenterShell>{children}</CommandCenterShell>
+          <AppUxProviders>
+            <CommandCenterShell>{children}</CommandCenterShell>
+          </AppUxProviders>
         </AuthSessionProvider>
       </body>
     </html>

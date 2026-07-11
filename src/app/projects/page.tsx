@@ -6,6 +6,8 @@ import { formatCurrency } from "@/lib/utils";
 import { PROJECT_TYPE_LABELS, PROJECT_STATUS_LABELS, PLANNER_DISCLAIMER } from "@/lib/planner";
 import type { ProjectType, ProjectStatus } from "@/generated/prisma/client";
 import { ProjectPlannerWizard } from "@/components/planner/project-planner-wizard";
+import { PageHeader } from "@/components/ux/page-header";
+import { EmptyState } from "@/components/ux/empty-state";
 import { FolderKanban, Target, CheckSquare, Link2, Activity } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -15,17 +17,13 @@ export default async function ProjectsPage() {
   const dashboard = await getPlannerDashboard();
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <FolderKanban className="h-6 w-6 text-primary" />
-          Project Planner
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1 max-w-3xl">
-          Organize opportunities, funding, purchases, documents, and tasks around real-world goals.
-          {PLANNER_DISCLAIMER}
-        </p>
-      </div>
+    <div className="page-container page-section">
+      <PageHeader
+        title="Project Planner"
+        description={`Organize opportunities, funding, purchases, documents, and tasks around real-world goals. ${PLANNER_DISCLAIMER}`}
+        icon={FolderKanban}
+        breadcrumbs={[{ label: "Command Center", href: "/" }, { label: "Projects" }]}
+      />
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <MetricCard icon={FolderKanban} title="Total Projects" value={String(dashboard.totalProjects)} />
@@ -44,14 +42,18 @@ export default async function ProjectsPage() {
         <Link href="/marketplace" className="text-primary hover:underline">Marketplace →</Link>
       </div>
 
-      <ProjectPlannerWizard />
+      <div id="create-project">
+        <ProjectPlannerWizard />
+      </div>
 
       {dashboard.projects.length === 0 ? (
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            No projects yet. Create your first project above.
-          </CardContent>
-        </Card>
+        <EmptyState
+          icon={FolderKanban}
+          title="No projects yet"
+          description="Create a project to organize tasks, link opportunities, and track progress toward a goal."
+          primaryAction={{ label: "Create project below", href: "#create-project" }}
+          secondaryAction={{ label: "Find opportunities", href: "/discover" }}
+        />
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {dashboard.projects.map((project) => (
