@@ -16,6 +16,7 @@
     "verify:verification-truth": "npx tsx scripts/verify-verification-truth.ts",
     "verify:saved-searches": "npx tsx scripts/verify-saved-searches.ts",
     "verify:connectors": "npx tsx scripts/verify-connectors.ts",
+    "verify:timeline": "npx tsx scripts/verify-timeline.ts",
     "typecheck": "tsc --noEmit",
     "db:migrate": "prisma migrate dev",
     "db:seed": "node -r tsconfig-paths/register --import tsx prisma/seed.ts",

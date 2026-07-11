@@ -257,6 +257,29 @@ export async function executeConnector(
       },
     });
 
+    const durationMs = completed.completedAt
+      ? completed.completedAt.getTime() - execution.startedAt.getTime()
+      : 0;
+    const { publishConnectorTimelineEvent } = await import("@/lib/timeline/publishers");
+    await publishConnectorTimelineEvent({
+      userId,
+      eventType:
+        completed.status === "FAILED" || completed.status === "BLOCKED"
+          ? "connector.sync.failed"
+          : "connector.sync.completed",
+      title: `${def.name} sync ${completed.status.toLowerCase()}`,
+      summary: `Imported ${recordsImported} of ${recordsSeen} records`,
+      connectorId: installationId,
+      deepLink: `/integrations/${installationId}`,
+      metadata: {
+        health: installation.status,
+        imported: recordsImported,
+        errors: recordsRejected,
+        durationMs,
+        executionId: execution.id,
+      },
+    });
+
     return completed;
   } catch (err: unknown) {
     const code =
@@ -272,6 +295,25 @@ export async function executeConnector(
         errorSummary: err instanceof Error ? err.message.slice(0, 200) : "Execution failed",
       },
     });
+    const { publishConnectorTimelineEvent } = await import("@/lib/timeline/publishers");
+    await publishConnectorTimelineEvent({
+      userId,
+      eventType: "connector.sync.failed",
+      title: `${def.name} sync failed`,
+      summary: failed.errorSummary ?? "Connector execution failed",
+      connectorId: installationId,
+      deepLink: `/integrations/${installationId}`,
+      metadata: {
+        health: installation.status,
+        imported: 0,
+        errors: 1,
+        durationMs: failed.completedAt
+          ? failed.completedAt.getTime() - execution.startedAt.getTime()
+          : 0,
+        executionId: execution.id,
+        errorCode: code,
+      },
+    }).catch(() => undefined);
     throw err;
   }
 }

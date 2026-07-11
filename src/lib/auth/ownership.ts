@@ -73,6 +73,15 @@ export async function assertConnectorExecutionOwned(userId: string, executionId:
   return execution;
 }
 
+export async function assertActivityEventOwned(userId: string, eventId: string) {
+  const event = await prisma.activityEvent.findFirst({
+    where: { id: eventId, userId },
+    select: { id: true },
+  });
+  if (!event) await deny(userId, "timeline.event.access", "ActivityEvent", eventId);
+  return event;
+}
+
 export async function assertImportDraftOwned(userId: string, draftId: string) {
   const draft = await prisma.importDraft.findFirst({
     where: { id: draftId, userId },

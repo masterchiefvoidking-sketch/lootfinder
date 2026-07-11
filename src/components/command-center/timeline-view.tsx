@@ -46,7 +46,7 @@ export function TimelineView({ events }: { events: TimelineEvent[] }) {
                 <div className="absolute -left-1.5 mt-1.5 h-3 w-3 rounded-full border-2 border-primary bg-background" />
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="outline" className="text-[10px]">
-                    {EVENT_LABELS[event.type] ?? event.type}
+                    {EVENT_LABELS[event.type] ?? event.type.replace(/\./g, " › ").replace(/_/g, " ")}
                   </Badge>
                   <time className="text-xs text-muted-foreground">
                     {event.createdAt.toLocaleString()}

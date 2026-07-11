@@ -71,6 +71,7 @@ export default async function ExecutiveCommandCenterPage() {
       <div className="flex flex-wrap gap-2 text-sm">
         <Link href="/ecc/briefing" className="text-primary hover:underline">Daily Briefing →</Link>
         <span className="text-muted-foreground">·</span>
+        <Link href="/timeline" className="text-primary hover:underline">Activity →</Link>
         <Link href="/ecc/timeline" className="text-primary hover:underline">Timeline →</Link>
         <span className="text-muted-foreground">·</span>
         <Link href="/ecc/reports" className="text-primary hover:underline">Reports →</Link>
