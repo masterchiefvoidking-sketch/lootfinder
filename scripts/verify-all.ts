@@ -25,6 +25,8 @@ const VERIFY_SCRIPTS = [
   "verify:mobile",
   "verify:offline",
   "verify:sync",
+  "verify:workflow",
+  "verify:documentation",
   "verify:operations",
 ] as const;
 

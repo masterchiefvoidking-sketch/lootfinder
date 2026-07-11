@@ -57,6 +57,32 @@ LootFinder requires authentication for all application routes except `/sign-in` 
 - **Docs:** `docs/security/AUTH_ARCHITECTURE.md`
 - **Env:** `AUTH_SECRET`, `SEED_USER_PASSWORD` (see `.env.example`)
 
+## V1 Release Candidate (RC0)
+
+LootFinder V1 is feature-complete. See `docs/release/` for certification audits and `CHANGELOG.md` for release notes.
+
+### Key routes (beyond MVP)
+
+| Route | Purpose |
+|-------|---------|
+| `/copilot` | LootLord AI executive advisor |
+| `/field` | Mobile field operations (offline, sync, capture) |
+| `/business` | Contractor / construction wealth OS |
+| `/timeline` | Unified activity timeline |
+| `/notifications` | Canonical notification center |
+| `/verification` | Trust & verification summaries |
+| `/wealth` | Financial truth dashboard |
+| `/integrations` | Connector hub |
+| `/marketplace` | Deals marketplace |
+
+Full inventory: `docs/release/V1_FEATURE_MANIFEST.md`
+
+### Certification
+
+```bash
+npm run validate:rc0
+```
+
 ## Scripts
 
 | Command | Description |
@@ -79,7 +105,19 @@ LootFinder requires authentication for all application routes except `/sign-in` 
 | `npm run benchmark` | Stress benchmark (small scale, CI) |
 | `npm run benchmark:baseline` | Dev tooling and query baseline |
 | `npm run profile:queries` | Query profiling report |
-| `npm run profile:render` | Render/virtualization audit |
+| `npm run verify:grounding` | Copilot grounding rules |
+| `npm run verify:business` | Business wealth platform |
+| `npm run verify:mobile` | Mobile field operations |
+| `npm run verify:offline` | Offline queue |
+| `npm run verify:sync` | Sync engine |
+| `npm run verify:workflow` | Workflow / pipeline wiring |
+| `npm run verify:documentation` | Release documentation |
+| `npm run verify:operations` | Campaign 7 ops framework |
+| `npm run verify:all` | Chain all verify scripts |
+| `npm run verify:release-readiness` | Technical release gate |
+| `npm run validate:rc0` | Full RC0 certification matrix |
+| `npm run validate:campaign-7` | Alias — use `validate:rc0` |
+| `npm run health:repository` | Generate repository health report |
 | `npm run db:seed` | Load demo data for seed user |
 | `npm run db:reset` | Reset DB and re-seed |
 
@@ -213,7 +251,7 @@ npm run test:integration   # cross-user isolation + audit
 npm run test:e2e           # browser anonymous/cross-user routes
 ```
 
-Known limitations: JWT sessions without revocation, metadata-only vault, `IntelligenceGoal` not yet per-user at DB level, connector secrets blocked in production until proper encryption.
+Known limitations: JWT sessions without revocation, metadata-only vault in some paths, in-memory rate limiting. See `docs/release/KNOWN_LIMITATIONS.md`. `IntelligenceGoal` is scoped per-user (Campaign 3).
 
 ## Postgres Migration
 
