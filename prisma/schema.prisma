@@ -36,6 +36,7 @@ model User {
   savedFilters  SavedOpportunityFilter[]
   canonicalSavedSearches CanonicalSavedSearch[]
   searchExecutions SearchExecution[]
+  connectorExecutions ConnectorExecution[]
   intelligenceSettings IntelligenceSettings?
   learnedPreferences   LearnedPreferences?
   automationSettings   AutomationSettings?
@@ -3640,6 +3641,24 @@ enum ConnectorSyncStatus {
   CANCELLED
 }
 
+enum ConnectorExecutionStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  PARTIAL
+  FAILED
+  BLOCKED
+  CANCELED
+}
+
+enum ConnectorCredentialState {
+  NOT_REQUIRED
+  NOT_CONFIGURED
+  PLACEHOLDER_ONLY
+  BLOCKED_IN_PRODUCTION
+  EXTERNALLY_MANAGED
+}
+
 enum ImportJobStatus {
   QUEUED
   PROCESSING
@@ -3681,6 +3700,7 @@ model Connector {
   profileId          String?
   profile            UserProfile?           @relation(fields: [profileId], references: [id], onDelete: SetNull)
   registryId         String                 @default("")
+  connectorKey       String                 @default("")
   name               String
   version            String                 @default("1.0.0")
   provider           String
@@ -3691,11 +3711,16 @@ model Connector {
   syncDirection      SyncDirection          @default(INBOUND)
   syncFrequency      ConnectorSyncFrequency @default(MANUAL)
   status             HubConnectorStatus     @default(INACTIVE)
+  credentialState    ConnectorCredentialState @default(NOT_REQUIRED)
   lastSyncAt         DateTime?
+  lastSuccessfulSyncAt DateTime?
+  lastFailureAt      DateTime?
   lastError          String                 @default("")
   healthScore        Int                    @default(100)
   config             String                 @default("{}")
   isReadOnly         Boolean                @default(true)
+  enabled            Boolean                @default(true)
+  migrationWarning   String                 @default("")
   createdAt          DateTime               @default(now())
   updatedAt          DateTime               @updatedAt
   credentials        ConnectorCredential[]
@@ -3705,11 +3730,16 @@ model Connector {
   healthRecords      ConnectorHealth[]
   importJobs         ImportJob[]
   mappingRules       MappingRule[]
+  executions         ConnectorExecution[]
 
   @@index([profileId, status])
   @@index([userId, status])
+  @@index([userId, enabled])
+  @@index([userId, connectorKey])
+  @@index([profileId, connectorKey])
   @@index([userId])
   @@index([registryId])
+  @@index([connectorKey])
   @@index([category])
 }
 
@@ -3800,6 +3830,33 @@ model ConnectorHealth {
   recordedAt          DateTime @default(now())
 
   @@index([connectorId, recordedAt])
+}
+
+model ConnectorExecution {
+  id                      String                   @id @default(cuid())
+  userId                  String
+  user                    User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connectorInstallationId String
+  connector               Connector                @relation(fields: [connectorInstallationId], references: [id], onDelete: Cascade)
+  connectorKey            String                   @default("")
+  connectorVersion        String                   @default("1.0.0")
+  executionType           String                   @default("MANUAL_SYNC")
+  collectionMethod        String                   @default("USER_UPLOAD")
+  status                  ConnectorExecutionStatus @default(PENDING)
+  complianceStatus        String                   @default("APPROVED")
+  recordsSeen             Int                      @default(0)
+  recordsImported         Int                      @default(0)
+  recordsRejected         Int                      @default(0)
+  recordsDuplicated       Int                      @default(0)
+  startedAt               DateTime                 @default(now())
+  completedAt             DateTime?
+  errorCode               String?
+  errorSummary            String?
+  executionMetadata       String                   @default("{}")
+
+  @@index([userId, startedAt])
+  @@index([connectorInstallationId, startedAt])
+  @@index([status, startedAt])
 }
 
 model ImportJob {
